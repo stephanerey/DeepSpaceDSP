@@ -1,0 +1,23 @@
+{
+  "global": {
+    "core:datatype": "cf32_le",
+    "core:version": "1.2.6",
+    "core:sample_rate": 2000,
+    "core:num_channels": 1,
+    "core:description": "DeepSpaceDSP - signal synthétique à +500 Hz, temps relatif",
+    "core:sha512": "a8eabfad44795ed63ea1cd2a52de6bd0c3738351826ca0e4e2f101cf10e14530319b7fcc1bd03b4a0e2b8933465a731b6d59710db173d9dcc71406232a062888"
+  },
+  "captures": [
+    {
+      "core:sample_start": 0,
+      "core:frequency": 100000000
+    }
+  ],
+  "annotations": [
+    {
+      "core:sample_start": 0,
+      "core:sample_count": 4000,
+      "core:label": "SIM / +500 Hz, amplitude 0.5"
+    }
+  ]
+}

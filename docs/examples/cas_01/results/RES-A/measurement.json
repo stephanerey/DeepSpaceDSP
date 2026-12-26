@@ -1,0 +1,41 @@
+{
+  "schema": "MeasurementResult/1.0",
+  "session_id": "a6000000-1226-4000-8000-000000000001",
+  "segment_id": "S1",
+  "analysis_id": "CONF-A",
+  "result_id": "RES-A",
+  "provenance": "synthetic_analytic_expectation",
+  "target": "TEST-A",
+  "used": [
+    {
+      "source_start": "9007199254740993",
+      "source_end_exclusive": "9007199254744993"
+    }
+  ],
+  "excluded": [],
+  "time_domain": "relative_simulation",
+  "start_s": 0,
+  "end_s": 2,
+  "used_s": 2,
+  "rf_revision": "RF-A",
+  "center_hz_effective": 100000000,
+  "bandwidth_hz": 2000,
+  "bin_spacing_hz": 0.5,
+  "enbw_hz": 0.5,
+  "sky_hz": 8400000500,
+  "f_A_hz": 500,
+  "f_B_hz": 0,
+  "power_FS": 0.25,
+  "power_dBFS": -6.020599913279624,
+  "uncertainty": null,
+  "qualification": "simulation_only",
+  "limitations": [
+    "no_utc",
+    "not_calibrated",
+    "no_noise",
+    "no_confidence_claim"
+  ],
+  "parts": [
+    "A-0001"
+  ]
+}

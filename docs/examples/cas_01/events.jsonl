@@ -1,0 +1,2 @@
+{"schema":"event/1.0","session_id":"a6000000-1226-4000-8000-000000000001","segment_id":"S1","type":"capture_started","sample":"9007199254740993","time_s":0,"domain":"relative_simulation","quality":"simulated"}
+{"schema":"event/1.0","session_id":"a6000000-1226-4000-8000-000000000001","segment_id":"S1","type":"capture_stopped","sample":"9007199254744993","time_s":2,"domain":"relative_simulation","quality":"simulated"}

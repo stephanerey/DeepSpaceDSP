@@ -1,0 +1,44 @@
+version: "0.2"
+project: "DeepSpaceDSP"
+project_key: "DSP"
+updated_at: "2026-12-26"
+pass_policy:
+  enabled: true
+  max_lots_per_pass: 3
+  require_preflight_before_pass: true
+  forbid_silent_next_pass_chain: true
+passes:
+  - pass_id: DSP-PASS-001
+    title: "Première chaîne de réception et de mesure"
+    status: proposed
+    lots:
+      - DSP-RX-001
+      - DSP-DSN-002
+      - DSP-ASTRO-003
+    shared_sources:
+      - "docs/START_HERE.md"
+      - "docs/work/CURRENT_STATE.md"
+      - "docs/product/PRD.md"
+      - "docs/verification/ACCEPTANCE.md"
+      - "docs/verification/MATRICE.csv"
+    preflight:
+      required_before_start:
+        - "Vérifier la référence PRD 1.0, les 59 exigences retenues, les interfaces disponibles et la base technique avant toute réalisation."
+        - "Examiner les interfaces concernées avant chaque lot et documenter les preuves de conception."
+      human_validation_required: []
+      secrets_required: []
+      external_actions_required: []
+      migrations_required: []
+    e2e_strategy:
+      mode: grouped_at_pass_end
+      items:
+        - "Capture, double visualisation, sauvegarde et relecture sur fichier."
+        - "Signal faible, témoins, reprise de calcul et contrôle des fausses alarmes."
+        - "Transit, spectroscopie, échos et repliement d’un pulsar connu."
+        - "Rendre compte séparément des résultats simulés, des captures réelles et des essais en station."
+    stop_on:
+      - "Échec critique non résolu ou changement de périmètre"
+      - "Dépendance bloquante sans solution indépendante pour la partie concernée"
+    notes:
+      - "Une seule passe proposée. Contrôles ciblés dans chaque lot et recette commune à la fin."
+      - "Les essais matériels indisponibles restent à qualifier et ne bloquent pas les travaux hors ligne."

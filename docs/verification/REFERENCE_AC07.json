@@ -1,0 +1,168 @@
+{
+  "version": "1.0",
+  "status": "independent_numpy_reference_not_product_test",
+  "numpy": "2.1.3",
+  "bit_generator": "PCG64",
+  "batch_size": 100,
+  "dtype": "complex128",
+  "noise": "standard_normal((100,4096)) I then Q, (I+jQ)/sqrt(2), row-major, per batch",
+  "fs_hz": 64,
+  "fft_samples": 128,
+  "overlap": 0,
+  "window": "rectangular",
+  "prefix_frames": [
+    16,
+    32
+  ],
+  "freq_hz": [
+    -8.0,
+    -7.5,
+    -7.0,
+    -6.5,
+    -6.0,
+    -5.5,
+    -5.0,
+    -4.5,
+    -4.0,
+    -3.5,
+    -3.0,
+    -2.5,
+    -2.0,
+    -1.5,
+    -1.0,
+    -0.5,
+    0.0,
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    5.5,
+    6.0,
+    6.5,
+    7.0,
+    7.5,
+    8.0
+  ],
+  "drift_hz_s": [
+    -0.02,
+    -0.01,
+    0.0,
+    0.01,
+    0.02
+  ],
+  "score": "max over 330 trials of (mean(abs(fft(x * exp(-j*pi*drift*t*t)))**2/128) - 1) * sqrt(frames) at the tested frequency, t=n/fs, n=0..4095",
+  "decision": "strictly above threshold",
+  "interval": "two-sided Wilson 95%",
+  "order": "frame count, drift, frequency, C-order, first maximum",
+  "injection": "after each noise batch, draw PCG64 integers(0,165,size=100,dtype=int64), id=drift_index*33+frequency_index. Add sqrt(10**(snr_bin_db/10)/128)*exp(2j*pi*t*(f+a*t/2)) where f is the initial frequency and a the chosen drift in Hz/s.",
+  "calibration": {
+    "seed": 2026122601,
+    "n": 10000,
+    "quantile": 0.995,
+    "method": "higher",
+    "order_statistic_one_based": 9951,
+    "threshold": 5.401098195722611
+  },
+  "validation": {
+    "seed": 2026122602,
+    "n": 10000,
+    "exceedances": 56,
+    "fraction": 0.0056,
+    "wilson_95": [
+      0.004315267073552004,
+      0.007264430515373014
+    ]
+  },
+  "detection": [
+    {
+      "snr_bin_db": -12,
+      "seed": 2026122603,
+      "n": 1000,
+      "triggered": {
+        "exceedances": 3,
+        "fraction": 0.003,
+        "wilson_95": [
+          0.0010207838811386195,
+          0.008783014053503173
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 0,
+        "fraction": 0.0,
+        "wilson_95": [
+          2.168404344971009e-19,
+          0.0038267584855551217
+        ]
+      }
+    },
+    {
+      "snr_bin_db": -8,
+      "seed": 2026122604,
+      "n": 1000,
+      "triggered": {
+        "exceedances": 10,
+        "fraction": 0.01,
+        "wilson_95": [
+          0.005440754445529249,
+          0.01830946887031477
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 1,
+        "fraction": 0.001,
+        "wilson_95": [
+          0.00017654637062607809,
+          0.005642558597957934
+        ]
+      }
+    },
+    {
+      "snr_bin_db": -4,
+      "seed": 2026122605,
+      "n": 1000,
+      "triggered": {
+        "exceedances": 26,
+        "fraction": 0.026,
+        "wilson_95": [
+          0.01780393820161633,
+          0.03782382884268992
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 12,
+        "fraction": 0.012,
+        "wilson_95": [
+          0.006877647806403522,
+          0.020857268475498278
+        ]
+      }
+    },
+    {
+      "snr_bin_db": 0,
+      "seed": 2026122606,
+      "n": 1000,
+      "triggered": {
+        "exceedances": 549,
+        "fraction": 0.549,
+        "wilson_95": [
+          0.5180304041955376,
+          0.5795945734728781
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 521,
+        "fraction": 0.521,
+        "wilson_95": [
+          0.49001642660541767,
+          0.5518228495381892
+        ]
+      }
+    }
+  ]
+}

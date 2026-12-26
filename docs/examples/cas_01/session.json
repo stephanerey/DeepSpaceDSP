@@ -1,0 +1,88 @@
+{
+  "schema": "session/1.0",
+  "session_id": "a6000000-1226-4000-8000-000000000001",
+  "state": "closed",
+  "provenance": "simulation",
+  "station": null,
+  "target": {
+    "name": "TEST-A",
+    "sky_hz": 8400000500
+  },
+  "rf": {
+    "revision": "RF-A",
+    "center_hz_effective": 100000000,
+    "center_hz_requested": 100000000,
+    "gain_db": null,
+    "agc": false,
+    "bandwidth_hz": 2000,
+    "polarization": null,
+    "spectrum_sign": 1,
+    "lo_chain": [
+      {
+        "lo_hz": 8300000000,
+        "sign": 1
+      }
+    ],
+    "upstream_translation_hz": 0
+  },
+  "segments": [
+    {
+      "session_id": "a6000000-1226-4000-8000-000000000001",
+      "segment_id": "S1",
+      "source_start": "9007199254740993",
+      "source_end_exclusive": "9007199254744993",
+      "example_frame": {
+        "session_id": "a6000000-1226-4000-8000-000000000001",
+        "segment_id": "S1",
+        "source_id": "simulation",
+        "server_run_id": null,
+        "stream_id": "SIM-A",
+        "epoch": "1",
+        "channel": 0,
+        "adapter_version": "1.0",
+        "first_sample": "9007199254740993",
+        "count": 4000,
+        "fs_num": 2000,
+        "fs_den": 1,
+        "format": "CF32",
+        "order": "IQ",
+        "byte_order": "little",
+        "full_scale": 1,
+        "rf_revision": "RF-A",
+        "time": {
+          "sample_anchor": "9007199254740993",
+          "time_domain": "relative_simulation",
+          "time_anchor_s": 0,
+          "uncertainty_s": null,
+          "clock_revision": "numeric-1",
+          "method": "sample_counter",
+          "host_rx_monotonic_ns": null,
+          "utc": null
+        },
+        "quality": {
+          "simulated": true,
+          "clipped": false,
+          "dropped": "0",
+          "continuity": "continuous",
+          "pointing": null
+        }
+      }
+    }
+  ],
+  "parts": "parts.jsonl",
+  "events": "events.jsonl",
+  "analyses": [
+    "analyses/CONF-A/analysis.json"
+  ],
+  "results": [
+    "results/RES-A/measurement.json"
+  ],
+  "software": "PRD-1.0 analytic fixture",
+  "limitations": [
+    "synthetic",
+    "relative_time",
+    "no_hardware",
+    "no_absolute_calibration",
+    "not_a_product_test"
+  ]
+}

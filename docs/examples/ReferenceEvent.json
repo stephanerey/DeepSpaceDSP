@@ -1,0 +1,12 @@
+{
+  "schema": "ReferenceEvent/1.0",
+  "ref_id": "simulation-example",
+  "revision": "1",
+  "status": "holdover",
+  "observed_utc": "2026-12-26T14:30:01Z",
+  "physical_utc": null,
+  "uncertainty_s": null,
+  "time_domain": "simulated_receiver_utc",
+  "source": "synthetic_example",
+  "comment": "Exemple autonome sans lien temporel avec le cas 01."
+}

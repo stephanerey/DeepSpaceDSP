@@ -1,0 +1,38 @@
+{
+  "schema": "analysis/1.0",
+  "session_id": "a6000000-1226-4000-8000-000000000001",
+  "segment_id": "S1",
+  "analysis_id": "CONF-A",
+  "parent": null,
+  "engine": "analytic_reference_v1",
+  "rf_revision": "RF-A",
+  "parts": [
+    "A-0001"
+  ],
+  "used": [
+    {
+      "source_start": "9007199254740993",
+      "source_end_exclusive": "9007199254744993"
+    }
+  ],
+  "excluded": [],
+  "mask": [],
+  "weights": [
+    1.0
+  ],
+  "nco": {
+    "sign": -1,
+    "q_hz": 500,
+    "phase0_rad": 0,
+    "slope_hz_s": 0
+  },
+  "filter": "identity",
+  "decimation": 1,
+  "fft": {
+    "N": 4000,
+    "K": 4000,
+    "overlap_samples": 0,
+    "window": "rectangular",
+    "dc_reject": false
+  }
+}
