@@ -1,0 +1,190 @@
+{
+  "data": "simulation",
+  "scale": 100,
+  "images": {
+    "compact-100": {
+      "logical": [
+        1366,
+        768
+      ],
+      "physical": [
+        1366,
+        768
+      ],
+      "dpr": 1.0
+    },
+    "station-locale": {
+      "logical": [
+        1390,
+        840
+      ],
+      "physical": [
+        1390,
+        840
+      ],
+      "dpr": 1.0
+    },
+    "chaine": {
+      "logical": [
+        740,
+        525
+      ],
+      "physical": [
+        740,
+        525
+      ],
+      "dpr": 1.0
+    },
+    "station-utc": {
+      "logical": [
+        1390,
+        840
+      ],
+      "physical": [
+        1390,
+        840
+      ],
+      "dpr": 1.0
+    },
+    "heure-b-masquee": {
+      "logical": [
+        1390,
+        840
+      ],
+      "physical": [
+        1390,
+        840
+      ],
+      "dpr": 1.0
+    },
+    "heure-a-masquee": {
+      "logical": [
+        1390,
+        840
+      ],
+      "physical": [
+        1390,
+        840
+      ],
+      "dpr": 1.0
+    },
+    "affichage": {
+      "logical": [
+        533,
+        608
+      ],
+      "physical": [
+        533,
+        608
+      ],
+      "dpr": 1.0
+    },
+    "recepteur": {
+      "logical": [
+        1390,
+        840
+      ],
+      "physical": [
+        1390,
+        840
+      ],
+      "dpr": 1.0
+    },
+    "recepteur-1920": {
+      "logical": [
+        1920,
+        1080
+      ],
+      "physical": [
+        1920,
+        1080
+      ],
+      "dpr": 1.0
+    },
+    "voyager": {
+      "logical": [
+        1390,
+        840
+      ],
+      "physical": [
+        1390,
+        840
+      ],
+      "dpr": 1.0
+    }
+  },
+  "g04": {
+    "A": 200000000.0,
+    "B": 200122055.02,
+    "selection": {
+      "start": 5370000,
+      "stop": 5372000,
+      "segment": "S1",
+      "view": "A",
+      "a_hz": 128000.0,
+      "sky_hz": 200128000.0,
+      "b_hz": 5944.979999999996,
+      "t0": 2.685,
+      "t1": 2.686,
+      "slope": 0.0,
+      "rf": {
+        "center": 200000000.0,
+        "chain": [],
+        "sigma": 1,
+        "upstream": 0.0
+      }
+    },
+    "spectra": {
+      "product": "cumulative",
+      "qualification": "Cumul scientifique B · maximum descriptif",
+      "windows": 173,
+      "weighting": "uniforme en puissance linéaire",
+      "segment_id": "S1",
+      "revision": 0,
+      "quality": {
+        "dc_abs": 0.0010951816548598265,
+        "clipped": 0,
+        "ratio_iq": 0.9921085030182091,
+        "dc_protected": false,
+        "iq_alert": false
+      },
+      "uncertainty": null,
+      "source_start": "0",
+      "source_end_exclusive": "5365078",
+      "center_hz_effective": 200000000.0,
+      "sky_hz": 200127990.50387096,
+      "sky_epoch_s": 2.674277,
+      "f_A_hz": 127990.50387096775,
+      "f_B_hz": 5935.4838709677415,
+      "enbw_hz": 96.77419354838709,
+      "rbw_hz": 64.51612903225806,
+      "bin_spacing_hz": 64.5161290322576,
+      "start_s": 0.000527,
+      "end_s": 2.6820269999999997,
+      "used_s": 2.6815,
+      "power_FS": 0.002459252366726241,
+      "density": "FS/Hz",
+      "time_domain": "relative",
+      "gaps_included": 0,
+      "excluded_windows": 0
+    }
+  },
+  "voyager": {
+    "table": {
+      "peak_hz": 0.0,
+      "center_ratio": 5.066960827630715,
+      "windows": 137
+    },
+    "fft_a_preserves_b": true,
+    "fixed": {
+      "peak_hz": -17.39501953125,
+      "center_ratio": 0.9380426728388226,
+      "windows": 137
+    },
+    "table-retour": {
+      "peak_hz": 0.0,
+      "center_ratio": 5.066960827630715,
+      "windows": 137
+    }
+  }
+}

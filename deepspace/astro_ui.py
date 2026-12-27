@@ -272,7 +272,12 @@ def average_spectrum(frame,cfg):
         raise ValueError("Élargir la sélection temporelle à une FFT A au minimum")
     raw=frame.iq[:count*n].reshape(-1,n)
     hz=cfg.a.grid(frame.fs)[0]
-    return hz,cfg.a.power(raw,frame.fs).mean(axis=0)
+    # Bound temporary complex FFT buffers even on long A selections with padding.
+    power=np.zeros(len(hz))
+    chunk=max(1,262144//len(hz))
+    for start in range(0,count,chunk):
+        power+=cfg.a.power(raw[start:start+chunk],frame.fs).sum(axis=0)
+    return hz,power/count
 
 
 def reference_off(main):
@@ -290,12 +295,9 @@ def analyse_line(main,hydrogen):
     if hydrogen:
         if not hasattr(main,'off_frame'):
             raise ValueError("Sélectionnez une référence OFF dans A et mémorisez-la")
+        from .mode_analysis import validate_off
+        validate_off(main.off_frame,f,main.cfg,main.rf,f.first,f.end)
         ref,cfg,rf=main.off_frame
-        if (rf!=main.rf or cfg!=main.cfg.a or ref.gain!=f.gain or f.fs!=ref.fs
-                or f.center!=ref.center or f.center is None or f.meta.get("agc") or ref.meta.get("agc")):
-            raise ValueError("Accord, bande, gain ou FFT incompatibles")
-        if f.identity==ref.identity and f.first<ref.end and f.end>ref.first:
-            raise ValueError("Séparer les plateaux ON et OFF")
         hz=main.rf.sky(hz)
         reference=average_spectrum(ref,main.cfg)[1]
         if hz[0]>hz[-1]:

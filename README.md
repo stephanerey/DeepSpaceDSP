@@ -4,7 +4,7 @@ Application Windows de réception et de mesure des signaux radio faibles. La [pr
 
 ## Démarrer
 
-**Premiers essais** · Ouvrir le [guide de test en dix minutes](docs/work/GUIDE_TEST.md), également disponible dans **Aide**. La [marche à 200 MHz](proof/spectre_8c.png) est visible dans les IQ réels. Pour travailler le Doppler, lancer [Voyager1.cmd](Voyager1.cmd) en simulation ou choisir un extrait public dans [VoyagerATA.cmd](VoyagerATA.cmd). Les deux lancements sont expliqués dans la [fiche Voyager 1](docs/work/VOYAGER.md).
+**Premiers essais** · Ouvrir le [guide de test en dix minutes](docs/work/GUIDE_TEST.md), également disponible dans **Aide ?**. La [recette de la refonte du poste](docs/work/REFONTE_GUI.md) rassemble les essais G01 à G14 et leurs limites. La [marche à 200 MHz](proof/spectre_8c.png) est visible dans les IQ réels. Pour travailler le Doppler, lancer [Voyager1.cmd](Voyager1.cmd) en simulation ou choisir un extrait public dans [VoyagerATA.cmd](VoyagerATA.cmd). Les deux lancements sont expliqués dans la [fiche Voyager 1](docs/work/VOYAGER.md).
 
 Sur ce poste, double-cliquer sur **[Simulation.cmd](Simulation.cmd)** ou lancer dans PowerShell
 
@@ -13,11 +13,11 @@ Set-Location -LiteralPath 'E:\Radio\DeepSpaceDSP'
 .\Simulation.cmd
 ```
 
-Le projet possède son environnement `.venv`. Aucune connexion au récepteur ni à Antrack ne s’ouvre au démarrage. Cliquer sur **Simulation** pour retrouver la loi de démonstration si les réglages restaurés sont différents. La porteuse dérive dans A et se stabilise au zéro de B. Pour enregistrer, rouvrir les IQ et tester une autre pente, suivre le [guide A/B](docs/work/DEMO.md).
+Le projet possède son environnement `.venv`. Aucune connexion au récepteur ni à Antrack ne s’ouvre au démarrage. Choisir **Observation → Simulation** pour retrouver la loi de démonstration si les réglages restaurés sont différents. La porteuse dérive dans A et se stabilise au zéro de B. Pour enregistrer, rouvrir les IQ et tester une autre pente, suivre le [guide A/B](docs/work/DEMO.md).
 
-![Spectres et waterfalls de la simulation](proof/demo.png)
+![Poste à deux cadrans et deux résolutions, station simulée à 8,4 GHz](docs/work/gui/station-locale.png)
 
-Dans **Analyses**, ouvrir la simulation DSN de deux heures ou rechercher une porteuse sur une sélection. Dans **Mesures**, ouvrir les démonstrations de continuum, de spectroscopie ou de pulsar. Les [résultats AC01 à AC12](docs/work/RECETTE.md), [59 fonctions](proof/fonctions.csv) et [preuves](proof) indiquent les périmètres effectivement vérifiés.
+Dans **Outils → Analyses**, ouvrir la simulation DSN de deux heures ou rechercher une porteuse sur une sélection. Dans **Outils → Mesures**, ouvrir les démonstrations de continuum, de spectroscopie ou de pulsar. Les [résultats AC01 à AC12](docs/work/RECETTE.md), [59 fonctions](proof/fonctions.csv) et [preuves](proof) indiquent les périmètres effectivement vérifiés.
 
 ## Environnement et PyCharm
 

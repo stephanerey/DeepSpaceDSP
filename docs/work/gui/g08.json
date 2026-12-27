@@ -1,0 +1,254 @@
+{
+  "qualification": "Simulation déterministe, IQ A synthétiques, aucune entrée RF",
+  "width": 1390,
+  "height": 840,
+  "dpr": 1.0,
+  "captures": [
+    "exploration.png",
+    "sonde-doppler.png",
+    "sonde-recherche.png",
+    "sonde.png",
+    "sonde-temoins.png",
+    "sonde-prediction.png",
+    "sonde-fiche.png",
+    "continuum.png",
+    "hi.png",
+    "echo.png",
+    "pulsar.png",
+    "pulsar-canaux.png"
+  ],
+  "measurements": {
+    "exploration": {
+      "mode": "Exploration libre",
+      "origin": "Derniers IQ A · Simulation · [320000, 480000[ · S1",
+      "summary": "Pic dans A 3 160 Hz · puissance 0,030630564 FS · fond 0,000003222901 FS/Hz",
+      "input": {
+        "session_id": "demo",
+        "source_id": "simulation",
+        "segment_id": "S1",
+        "epoch": "1",
+        "first": "320000",
+        "end_exclusive": "480000",
+        "rate_hz": 20000,
+        "center_hz": 100000000.0,
+        "gain_db": null,
+        "agc": null,
+        "time": null,
+        "quality": null,
+        "rf": {
+          "center": 100000000.0,
+          "chain": [
+            [
+              8300000000.0,
+              1
+            ]
+          ],
+          "sigma": 1,
+          "upstream": 0.0
+        },
+        "station": {
+          "name": "Chaîne archivée",
+          "enabled": true,
+          "stages": [
+            {
+              "nominal": "8300000000.0",
+              "correction": "0",
+              "sign": 1,
+              "error": null,
+              "reference": ""
+            }
+          ],
+          "sigma": 1,
+          "upstream": "0.0"
+        },
+        "iq_sha256": "946374b8470b0dcd5e03f4d46a7b28ab1b5f1412168a4e8922dd4e37a8929607"
+      }
+    },
+    "sonde": {
+      "mode": "Sonde ou balise",
+      "origin": "Derniers IQ A · Simulation · [80000, 480000[ · S1",
+      "summary": "Résidu 0 Hz · pente 0 Hz/s · 9,5 s utiles · score local 10 506,819 · seuil global non qualifié\nContrôle disjoint · 19 FFT · 0,008440825 FS/Hz · Témoin OFF absent",
+      "input": {
+        "session_id": "demo",
+        "source_id": "simulation",
+        "segment_id": "S1",
+        "epoch": "1",
+        "first": "80000",
+        "end_exclusive": "480000",
+        "rate_hz": 20000,
+        "center_hz": 100000000.0,
+        "gain_db": null,
+        "agc": null,
+        "time": null,
+        "quality": null,
+        "rf": {
+          "center": 100000000.0,
+          "chain": [
+            [
+              8300000000.0,
+              1
+            ]
+          ],
+          "sigma": 1,
+          "upstream": 0.0
+        },
+        "station": {
+          "name": "Chaîne archivée",
+          "enabled": true,
+          "stages": [
+            {
+              "nominal": "8300000000.0",
+              "correction": "0",
+              "sign": 1,
+              "error": null,
+              "reference": ""
+            }
+          ],
+          "sigma": 1,
+          "upstream": "0.0"
+        },
+        "iq_sha256": "65779432be98a254cbdb7a1651dd466fe0528c616c2c9e3e09214e0771176426"
+      }
+    },
+    "continuum": {
+      "mode": "Continuum et transits",
+      "origin": "Derniers IQ A · Simulation · [0, 768000[ · S1",
+      "summary": "Y 1,260846 · excès 26,0846 ± 0,3362 % · gain fixe vérifié",
+      "input": {
+        "session_id": "G08-flux",
+        "source_id": "simulation",
+        "segment_id": "S1",
+        "epoch": "1",
+        "first": "0",
+        "end_exclusive": "768000",
+        "rate_hz": 64000,
+        "center_hz": 100000000.0,
+        "gain_db": 12.0,
+        "agc": false,
+        "time": null,
+        "quality": {
+          "simulated": true
+        },
+        "rf": {
+          "center": 100000000.0,
+          "chain": [],
+          "sigma": 1,
+          "upstream": 0.0
+        },
+        "station": {
+          "name": "Direct",
+          "enabled": false,
+          "stages": [],
+          "sigma": 1,
+          "upstream": "0.0"
+        },
+        "iq_sha256": "bd7f9e0e868e80d9d7bb9a0293d186cbf7e1a16cf274a8d33570e7a3d01df368"
+      }
+    },
+    "hi": {
+      "mode": "Raie H I",
+      "origin": "Sélection A · Simulation · [384000, 768000[ · S1",
+      "summary": "Radio topocentrique · -0,2122 km/s · largeur 746,295 Hz · intégrale 978,18624 Hz",
+      "input": {
+        "session_id": "G08-line",
+        "source_id": "simulation",
+        "segment_id": "S1",
+        "epoch": "1",
+        "first": "384000",
+        "end_exclusive": "768000",
+        "rate_hz": 64000,
+        "center_hz": 1420405751.77,
+        "gain_db": 12.0,
+        "agc": false,
+        "time": null,
+        "quality": {
+          "simulated": true
+        },
+        "rf": {
+          "center": 1420405751.77,
+          "chain": [],
+          "sigma": 1,
+          "upstream": 0.0
+        },
+        "station": {
+          "name": "Direct",
+          "enabled": false,
+          "stages": [],
+          "sigma": 1,
+          "upstream": "0.0"
+        },
+        "iq_sha256": "1fc8351802c23cd2f99c598eee5a75269daa2bb6a636b103faa0fd4ff9f9f0b3"
+      }
+    },
+    "echo": {
+      "mode": "Écho EME",
+      "origin": "Derniers IQ A · Simulation · [0, 640000[ · S1",
+      "summary": "Largeur 123,438 Hz · intégrale 0,000038718 FS · retard indisponible",
+      "input": {
+        "session_id": "G08-echo",
+        "source_id": "simulation",
+        "segment_id": "S1",
+        "epoch": "1",
+        "first": "0",
+        "end_exclusive": "640000",
+        "rate_hz": 64000,
+        "center_hz": 100000000.0,
+        "gain_db": 12.0,
+        "agc": false,
+        "time": null,
+        "quality": {
+          "simulated": true
+        },
+        "rf": {
+          "center": 100000000.0,
+          "chain": [],
+          "sigma": 1,
+          "upstream": 0.0
+        },
+        "station": {
+          "name": "Direct",
+          "enabled": false,
+          "stages": [],
+          "sigma": 1,
+          "upstream": "0.0"
+        },
+        "iq_sha256": "869aa5eb05f72340104a5658827fcc15d2accee75ceb15979b37bdb6388a15df"
+      }
+    },
+    "pulsar": {
+      "mode": "Pulsar connu",
+      "origin": "Derniers IQ A · Simulation · [0, 1024000[ · S1",
+      "summary": "Phase relative · période apparente déclarée, origine en temps relatif · 125 tours · retard 13,5917 ms",
+      "input": {
+        "session_id": "G08-pulsar",
+        "source_id": "simulation",
+        "segment_id": "S1",
+        "epoch": "1",
+        "first": "0",
+        "end_exclusive": "1024000",
+        "rate_hz": 64000,
+        "center_hz": 100000000.0,
+        "gain_db": 12.0,
+        "agc": false,
+        "time": null,
+        "quality": {
+          "simulated": true
+        },
+        "rf": {
+          "center": 100000000.0,
+          "chain": [],
+          "sigma": 1,
+          "upstream": 0.0
+        },
+        "station": {
+          "name": "Direct",
+          "enabled": false,
+          "stages": [],
+          "sigma": 1,
+          "upstream": "0.0"
+        },
+        "iq_sha256": "7011bc6eaad1f8607d3880d80532fcc7b90fddfb206e3f5d11c84f89da3f6865"
+      }
+    }
+  }
+}

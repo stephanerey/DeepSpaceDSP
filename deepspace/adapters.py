@@ -13,6 +13,7 @@ from uuid import uuid4
 import numpy as np
 
 from .model import Frame
+from .radio import capabilities, compare, configure, measured, merged, read_state, update
 from .telemetry import PointingHistory, json_message, pointing_frames
 
 __all__ = ["BridgeClient", "decode_sdbu", "udp_frames", "soapy_devices",
@@ -229,120 +230,140 @@ def soapy_devices():
         return [dict(item) for item in _driver().Device.enumerate()]
 
 
+@contextmanager
+def _receiver(api, device):
+    radio = api.Device(device)
+    try:
+        yield radio
+    finally:
+        # _exclusive reste détenu pendant unmake, sans attendre le GC.
+        close = getattr(radio,"close",None)
+        if callable(close):
+            close()
+
+
 def soapy_capabilities(device, channel=0):
-    """À appeler explicitement avant acquisition. Aucune émission."""
-    api = _driver()
+    """Sondage explicite hors flux. Aucun réglage à la découverte."""
     with _exclusive():
-        radio = api.Device(device)
-        direction = api.SOAPY_SDR_RX
-        path = (direction, channel)
-        count = radio.getNumChannels(direction)
-        if not 0 <= channel < count:
-            raise ValueError("Canal RX inexistant")
-        def spans(items):
-            return [(s.minimum(), s.maximum(), s.step()) for s in items]
-        return dict(channels=count, antennas=list(radio.listAntennas(*path)),
-                    frequencies=spans(radio.getFrequencyRange(*path)),
-                    sample_rates=list(radio.listSampleRates(*path)),
-                    bandwidths=list(radio.listBandwidths(*path)),
-                    gains=list(radio.listGains(*path)), agc=radio.hasGainMode(*path),
-                    clocks=list(radio.listClockSources()),
-                    options=[item.key for item in radio.getSettingInfo()])
+        api = _driver()
+        with _receiver(api,device) as radio:
+            path = api.SOAPY_SDR_RX,channel
+            caps = capabilities(radio,path)
+            caps["effective"] = read_state(radio,path,caps)
+            return caps
 
 
 def _configure(radio, path, requested, on_error):
-    parts = dict(clock="ClockSource", antenna="Antenna", fs="SampleRate", center="Frequency",
-                 bandwidth="Bandwidth", agc="GainMode", gain="Gain")
-    if unknown := set(requested) - parts.keys() - {"options", "gains"}:
-        raise ValueError(f"Réglages inconnus {unknown}")
-    if requested.get("agc") and ("gain" in requested or requested.get("gains")):
-        raise ValueError("AGC incompatible avec un gain manuel")
-    for field in ("fs", "center", "bandwidth", "gain"):
-        if field in requested and (not isfinite(requested[field])
-                                    or field != "gain" and requested[field] <= 0):
-            raise ValueError(f"Réglage invalide {field}")
-    rejected = {}
-    readback = {}
-
-    def guarded(label, function, *args):
-        try:
-            return function(*args)
-        except (RuntimeError, ValueError, TypeError) as error:
-            rejected[label] = str(error)
-            _warn(on_error, f"{label} indisponible • {error}")
-            return None
-
-    for key, part in parts.items():
-        if key in requested:
-            args = () if key == "clock" else path
-            guarded(key, getattr(radio, "set" + part), *args, requested[key])
-    for key, value in requested.get("gains", {}).items():
-        guarded(key, radio.setGain, *path, key, value)
-    for key, value in requested.get("options", {}).items():
-        guarded(key, radio.writeSetting, key, str(value))
-    for key, part in parts.items():
-        args = () if key == "clock" else path
-        readback[key] = guarded(key, getattr(radio, "get" + part), *args)
-    readback["gains"] = {key: guarded(key, radio.getGain, *path, key)
-                         for key in requested.get("gains", {})}
-    readback["options"] = {key: guarded(key, radio.readSetting, key)
-                           for key in requested.get("options", {})}
-    if not readback["fs"] or readback["center"] is None:
-        raise ValueError("Lecture du débit et du centre réels indispensable")
-    return readback, rejected
+    caps = capabilities(radio,path)
+    rejected = configure(radio,path,requested,caps)
+    _, actual = measured(radio,path)
+    compare(requested,actual,rejected)
+    for label, reason in rejected.items():
+        _warn(on_error,f"{label} indisponible • {reason}")
+    return actual, rejected
 
 
-def soapy_frames(stop, device="", channel=0, *, session="direct", settings=None, on_error=None):
+def soapy_frames(stop, device="", channel=0, *, session="direct", settings=None,
+                 on_error=None, link=None):
     """RX CF32. Une perte de taille inconnue ouvre une nouvelle époque locale."""
-    with _exclusive():
+    with _exclusive(), ExitStack() as stack:
+        if link is not None:
+            stack.callback(link.close)
         api = _driver()
-        radio = api.Device(device)
+        radio = stack.enter_context(_receiver(api,device))
         path = (api.SOAPY_SDR_RX, channel)
-        if not 0 <= channel < radio.getNumChannels(path[0]):
-            raise ValueError("Canal RX inexistant")
         requested = dict(settings or {})
-        actual, rejected = _configure(radio, path, requested, on_error)
+        # Un ancien profil peut demander Bias-T. Les options nécessitent toujours
+        # une action explicite après ouverture, jamais l'application de défauts.
+        for group in ("options","channel_options"):
+            if requested.pop(group,None):
+                _warn(on_error,"Options du pilote conservées hors ligne · appliquer manuellement")
+        actual, rejected = _configure(radio,path,requested,on_error)
         stream = radio.setupStream(path[0], api.SOAPY_SDR_CF32, [channel])
-        active = False
-        try:
-            if radio.activateStream(stream) != 0:
-                raise RuntimeError("Ouverture RX refusée par le pilote")
-            active = True
-            buffer = np.zeros(65536, np.complex64)
-            epoch, first, gap = 1, 0, False
-            generation = uuid4().hex
-            while not stop.is_set():
-                status = radio.readStream(stream, [buffer], len(buffer), timeoutUs=100000)
-                if status.ret in (api.SOAPY_SDR_TIMEOUT, 0):
-                    continue
-                if status.ret == api.SOAPY_SDR_OVERFLOW:
-                    _warn(on_error, "SoapySDR overflow • durée de perte inconnue")
-                    gap = True
-                    continue
-                if not 0 < status.ret <= len(buffer):
-                    raise RuntimeError(f"Erreur RX {status.ret}")
-                if gap:
-                    epoch += 1
-                    first = 0
-                stamp = int(status.timeNs) if status.flags & api.SOAPY_SDR_HAS_TIME else None
-                clock = _time(first, stamp, "device_relative" if stamp is not None else "unknown",
-                              "driver" if stamp is not None else "unknown")
-                meta = dict(adapter_version="SoapySDR/CF32", format="CF32", channel=channel,
-                            time=clock, flags=int(status.flags), discontinuity=gap,
-                            center_hz_requested=requested.get("center"), bandwidth_hz=actual["bandwidth"],
-                            agc=actual["agc"], gains=actual["gains"], requested=requested,
-                            effective=actual, rejected=rejected, generation=generation,
-                            quality=dict(continuity="unknown_loss" if gap else "continuous"))
-                yield Frame(buffer[:status.ret], first, actual["fs"], actual["center"],
-                            session=session, source="SoapySDR", epoch=epoch, segment=generation,
-                            gain=actual["gain"], meta=meta)
+        stack.callback(radio.closeStream,stream)
+        if radio.activateStream(stream) != 0:
+            raise RuntimeError("Ouverture RX refusée par le pilote")
+        stack.callback(radio.deactivateStream,stream)
+        epoch, first, gap = 1, 0, False
+        revision, transition, pending = 0, None, None
+        origin = 0
+        if link is not None:
+            caps, actual = measured(radio,path)
+            link.bind(session)
+            rounded = compare(requested,actual,rejected)
+            link.publish(revision=0,requested=requested,effective=actual,capabilities=caps,
+                         rejected=rejected,rounded=rounded,restart=False,changed=False,
+                         first=first,epoch=epoch,error=" · ".join(rejected.values()))
+        buffer = np.zeros(65536, np.complex64)
+        generation = uuid4().hex
+        while not stop.is_set():
+            if link is not None and transition is None and (command := link.take(with_policy=True)):
+                ack = update(radio,path,command[:2],caps,actual,epoch,first)
+                caps = ack["capabilities"]
+                if not ack["changed"]:
+                    link.publish(**ack)
+                    if ack.get("fatal"):
+                        raise RuntimeError(ack["error"])
+                else:
+                    pending = ack
+                    revision = ack["revision"]
+                    previous,actual = actual,ack["effective"]
+                    requested = merged(requested,ack["requested"])
+                    rejected = ack["rejected"]
+                    transition = dict(revision=revision,old=previous,new=actual,
+                                      requested=ack["requested"],rejected=rejected,
+                                      rounded=ack["rounded"],old_end=first,old_epoch=epoch,
+                                      transient_iq=0,calibration=True)
+                    if command[2] is not None:
+                        transition["keep_sky"]=command[2]
+                    if command[3]:
+                        transition["auto_center"]=True
+                    if previous["fs"] != actual["fs"]:
+                        origin = first
+            status = radio.readStream(stream, [buffer], len(buffer), timeoutUs=100000)
+            if status.ret in (api.SOAPY_SDR_TIMEOUT, 0):
+                continue
+            if status.ret == api.SOAPY_SDR_OVERFLOW:
+                _warn(on_error, "SoapySDR overflow • durée de perte inconnue")
+                gap = True
+                continue
+            if not 0 < status.ret <= len(buffer):
+                raise RuntimeError(f"Erreur RX {status.ret}")
+            if gap:
+                epoch += 1
+                first = origin = 0
+            if pending is not None and not transition["transient_iq"]:
+                # Intervalle exclu explicite. Une durée de stabilisation physique
+                # supérieure à cette lecture dépend du matériel et reste à qualifier.
+                transition.update(transient_iq=int(status.ret),transient_first=first,
+                                  transient_epoch=epoch,unknown_loss=gap)
                 first += int(status.ret)
                 gap = bool(status.flags & api.SOAPY_SDR_END_ABRUPT)
-                if gap:
-                    _warn(on_error, "SoapySDR • fin de bloc abrupte")
-        finally:
-            try:
-                if active:
-                    radio.deactivateStream(stream)
-            finally:
-                radio.closeStream(stream)
+                continue
+            if transition is not None:
+                gap = transition["unknown_loss"] or gap
+                transition.update(first=first,epoch=epoch,unknown_loss=gap)
+                pending.update(first=first,epoch=epoch,transient_iq=transition["transient_iq"])
+                link.publish(**pending)
+                pending = None
+            stamp = int(status.timeNs) if status.flags & api.SOAPY_SDR_HAS_TIME else None
+            clock = _time(first, stamp, "device_relative" if stamp is not None else "unknown",
+                          "driver" if stamp is not None else "unknown")
+            meta = dict(adapter_version="SoapySDR/CF32", format="CF32", channel=channel,
+                        time=clock, flags=int(status.flags), discontinuity=gap or transition is not None,
+                        center_hz_requested=requested.get("center"), bandwidth_hz=actual["bandwidth"],
+                        agc=actual["agc"], gains=actual["gains"], requested=requested,
+                        effective=actual, rejected=rejected, generation=generation,
+                        radio_revision=revision,rf_revision=revision,
+                        quality=dict(continuity="unknown_loss" if gap else
+                                     "calibration" if transition is not None else "continuous"))
+            if transition is not None:
+                meta["radio_transition"] = transition
+                transition = None
+            yield Frame(buffer[:status.ret], first, actual["fs"], actual["center"],
+                        session=session, source="SoapySDR", epoch=epoch, segment=generation,
+                        gain=actual["gain"], meta=meta, origin=origin)
+            first += int(status.ret)
+            gap = bool(status.flags & api.SOAPY_SDR_END_ABRUPT)
+            if gap:
+                _warn(on_error, "SoapySDR • fin de bloc abrupte")

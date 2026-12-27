@@ -2,10 +2,13 @@
 from collections import deque, Counter
 from dataclasses import asdict,replace
 from queue import Queue,Full
-from threading import Event, Lock, Thread
+from threading import Event, Lock, RLock, Thread
+from datetime import datetime, timezone
 from time import monotonic
 import numpy as np
-from .dsp import Config,Engine
+from .dsp import Config,Engine,Windows
+from .results import Acquisition,Product
+from .model import RF
 from .timeline import Timeline
 from .model import Frame
 from .tracking import CONTINUOUS, TrackingEngine
@@ -24,7 +27,18 @@ class Pipeline:
         self.timeline = Timeline()
         self.counts = Counter()
         self.work,self.disk = Queue(capacity),Queue(2*capacity)
-        self.lock,self.commands = Lock(),Lock()
+        self.lock,self.commands = Lock(),RLock()
+        self.revision=self.sequence=self.conversion_revision=0
+        self.product=None
+        self.previous=deque(maxlen=6)
+        self.keep_sky=True
+        self.simulated=False
+        self.station={}
+        self.clock_segment=None
+        self.last_unknown=None
+        self.next_event=None
+        self.history_start=None
+        self.remaining={"A":None,"B":None}
         self.history,self.render,self.log = deque(),deque(),deque(maxlen=2000)
         self.history_bytes = self.render_bytes = 0
         self.recording,self.path,self.error = None,None,None
@@ -40,7 +54,40 @@ class Pipeline:
     def report(self, message):
         self.log.append((self.last.first if self.last else None,str(message)))
 
+    def configure(self,cfg,rf=None,station=None):
+        """Commande atomique, consommée avec le premier bloc postérieur."""
+        with self.commands:
+            rf=rf or self.rf
+            station=self.station if station is None else station
+            if (self.cfg,self.rf,self.station)==(cfg,rf,station):
+                return False
+            if replace(self.cfg,a=cfg.a)!=cfg or (self.rf,self.station)!=(rf,station):
+                self.revision+=1
+            if (self.rf,self.station)!=(rf,station):
+                self.conversion_revision+=1
+            self.sequence+=1
+            self.cfg,self.rf,self.station=cfg,rf,station
+            self.next_event=dict(config=asdict(cfg),rf=asdict(rf) if rf else None,
+                                 station=station,revision=self.revision,sequence=self.sequence)
+            return True
+
+    def contiguous(self):
+        with self.lock:
+            if self.history:
+                f=self.history[-1]
+                return max(self.history[0].first,self.history_start),f.end,f.segment
+
+    def extract_frame(self,start,stop,segment=None):
+        with self.lock:
+            f=next((x for x in self.history if x.first<=start<x.end
+                    and (segment is None or x.segment==segment)),None)
+        if f is None:
+            raise ValueError("IQ A hors tampon. Ouvrez la session A ou exportez une image.")
+        return replace(f,first=start,iq=self.extract(start,stop,f.segment))
+
     def start(self, source, realtime=False, preload=0., live=False):
+        from .simulator import Simulator
+        self.simulated = isinstance(source,Simulator)
         self.live = live
         self.started = monotonic()
         self.state = "En flux"
@@ -82,8 +129,10 @@ class Pipeline:
                 elapsed+=f.count/f.fs
                 for a in range(f.first,f.end,65536):
                     part=f.slice(a,min(f.end,a+65536))
-                    if a!=f.first and part.meta.get("discontinuity"):
-                        part=replace(part,meta={**part.meta,"discontinuity":False})
+                    if a!=f.first and (part.meta.get("discontinuity") or part.meta.get("radio_transition")):
+                        meta=dict(part.meta,discontinuity=False)
+                        meta.pop("radio_transition",None)
+                        part=replace(part,meta=meta)
                     for item in self.timeline.accept(part):
                         self._dispatch(item)
                 self._events()
@@ -109,8 +158,54 @@ class Pipeline:
                 self.disk.put(('event',(a,kind,kw)))
 
     def _dispatch(self,f):
-        self.last=f
+        if (f.meta.get("quality") or {}).get("continuity")=="unknown_loss" and self.last_unknown!=f.identity:
+            self.last_unknown=f.identity
+            self.counts["unknown_loss"]+=1
+            self.annotate(f.first,"unknown_loss",epoch=f.epoch,segment_id=f.segment)
+        if self.live:
+            if self.clock_segment!=f.identity:
+                self.clock_segment=f.identity
+                self.pc=(datetime.now(timezone.utc).isoformat(),f.first)
+            f=replace(f,meta=dict(f.meta,pc_rx_utc=self.pc[0],pc_anchor=self.pc[1]))
+        with self.commands:
+            rf=replace(self.rf,center=f.center) if self.rf else RF(f.center)
+            station=self.station
+            if self.live or self.simulated or self.rf is None:
+                self.rf=rf
+            if f.meta.get("replay_chain") and not self.live and not self.conversion_revision:
+                rf=RF(**f.meta["replay_chain"])
+                station=f.meta.get("replay_station",station)
+            if station:
+                errors=[x.get("error") for x in station.get("stages",())] if station.get("enabled") else []
+                error=sum(float(x) for x in errors if x is not None)
+                f=replace(f,meta=dict(f.meta,station_profile=station,segment_rf=asdict(rf),
+                                     lo_error_hz=max(f.meta.get("lo_error_hz") or 0.,error),
+                                     conversion_revision=self.conversion_revision or f.meta.get("conversion_revision")))
+            simulated=f.meta.get("simulation_transition") if self.simulated else None
+            transition=f.meta.get("radio_transition") if self.live else simulated
+            if transition:
+                from .station import retuned_law
+                old=replace(rf,center=transition["old"].get("center"))
+                if transition.get("keep_sky",self.keep_sky) and old.center is not None and f.center is not None:
+                    law,centered=retuned_law(f,self.cfg,old,rf,transition.get("auto_center",False))
+                    self.cfg=replace(self.cfg,law=law)
+                    if centered:
+                        transition=dict(transition,b_centered=True)
+                        key="simulation_transition" if simulated else "radio_transition"
+                        f=replace(f,meta={**f.meta,key:transition})
+                self.revision+=1
+                self.sequence+=1
+                self.annotate(f.first,"simulation_transition" if simulated else "radio_transition",transition=transition,
+                              processing=asdict(self.cfg),rf=asdict(rf),station=station)
+            if self.next_event:
+                self.annotate(f.first,"processing",**self.next_event)
+                self.next_event=None
+            cfg,rev=self.cfg,self.revision
+            self.last=f
         with self.lock:
+            if not self.history or self.history[-1].end!=f.first or self.history[-1].identity!=f.identity or (
+                    self.history[-1].meta.get("segment_rf")!=f.meta.get("segment_rf")):
+                self.history_start=f.first
             self.history.append(f)
             self.history_bytes+=f.iq.nbytes
             while self.history_bytes>48<<20 or len(self.history)>12000:
@@ -120,7 +215,7 @@ class Pipeline:
             if rec and 'A' in rec[1]:
                 if not self._enqueue(self.disk,('data',(f,'A',1)),'disk'):
                     self._loss('A',f)
-        if self.suspend.is_set() or not self._enqueue(self.work,(monotonic(),f,self.cfg,rec,self.rf),'dsp'):
+        if self.suspend.is_set() or not self._enqueue(self.work,(monotonic(),f,cfg,rec,rf,rev,station),'dsp'):
             self._loss('DSP',f)
 
     def _loss(self,kind,f):
@@ -134,15 +229,34 @@ class Pipeline:
         extra=Sidecar(self)
         engine=None
         status=None
+        series=None
+        old_rf=None
+        old_rev=None
         while (item:=self.work.get()) is not None:
-            arrived,f,cfg,rec,rf=item
+            arrived,f,cfg,rec,rf,rev,station=item
             try:
                 tracking=cfg.law.source==CONTINUOUS
-                if engine is None or engine.cfg!=cfg or tracking and engine.rf!=rf:
+                if (engine is None or old_rf!=rf or replace(engine.cfg,a=cfg.a,b=cfg.b)!=cfg):
                     engine=TrackingEngine(cfg,rf) if tracking else Engine(cfg)
                     status=None
+                    series=None
                     self.latest=None
+                elif engine.cfg!=cfg or rev!=old_rev:
+                    if engine.cfg.a!=cfg.a:
+                        engine.wide=Windows(cfg.a,gap=True)
+                    if engine.cfg.b!=cfg.b or rev!=old_rev:
+                        if engine.channel is not None:
+                            engine.narrow=Windows(cfg.b,cfg.factor,engine.channel.radius,engine.channel.law,True)
+                        engine.total,engine.count=None,0
+                        engine.revision+=1
+                        series=None
+                        self.latest=None
+                    engine.cfg=cfg
+                old_rf,old_rev=rf,rev
                 a,b,z=engine.process(f)
+                self.remaining["A"]=(cfg.a.n-len(engine.wide.tail))/f.fs
+                self.remaining["B"]=((cfg.b.n-len(engine.narrow.tail))*cfg.factor/f.fs
+                                     if engine.narrow is not None and not engine.reason else None)
                 self.current_law=engine.current_law if tracking else cfg.law
                 self.waiting_bytes=engine.pending_bytes if tracking else 0
                 extra.feed(f,cfg,rec,a,b,z)
@@ -163,8 +277,23 @@ class Pipeline:
                 self.quality=engine.quality
                 self.useful=(0 if not engine.count else (cfg.b.n+(engine.count-1)*
                             (cfg.b.n-cfg.b.overlap))*cfg.factor/f.fs)
-                self.cumulative=engine.total/engine.count if engine.count else None
+                identity=(engine.revision,f.identity,rev)
+                if series!=identity or not engine.count:
+                    if self.product is not None:
+                        self.previous.append(self.product)
+                        while sum(x.power.nbytes*3 for x in self.previous)>96<<20:
+                            self.previous.popleft()
+                    self.latest=self.product=self.cumulative=None
+                    series=identity
+                if a or b:
+                    acq=Acquisition(cfg,rf,f.fs,rev,f.session,dict(engine.quality),station,f.origin,f.source,self.current_law)
+                    a=[replace(row,acquisition=acq) for row in a]
                 if b:
+                    b=[replace(row,acquisition=acq) for row in b]
+                    first=self.product.first if self.product else b[0].start
+                    self.cumulative=engine.total/engine.count
+                    self.cumulative.flags.writeable=False
+                    self.product=Product(b[-1],self.cumulative,first,engine.count)
                     self.latest=b[-1]
                 if z is not None and rec and 'B' in rec[1]:
                     with self.commands:

@@ -133,9 +133,10 @@ class Law:
     source: str = 'manual'
     target: str | None = None
     phase0: float = 0.
+    bias: float = 0.  # correction numérique constante, indépendante de la trajectoire
 
     def __post_init__(self):
-        if not all(map(math.isfinite, (self.q,self.slope,self.phase0))):
+        if not all(map(math.isfinite, (self.q,self.slope,self.phase0,self.bias))):
             raise ValueError("Loi non finie")
         if self.table:
             t, f = np.asarray(self.table, float).T
@@ -159,8 +160,10 @@ class Law:
         if not (self.valid(t.min()) and self.valid(t.max())):
             raise ValueError("Hors validité de la loi")
         if not self.table:
-            return self.q + self.slope*t, t*(self.q + .5*self.slope*t)
+            return self.q+self.bias + self.slope*t, t*(self.q+self.bias + .5*self.slope*t)
         times, freq = np.asarray(self.table).T
+        if self.bias:
+            freq = freq + self.bias
         dt = np.diff(times)
         area = np.r_[0, np.cumsum(dt*(freq[1:]+freq[:-1])/2)]
         i = np.clip(np.searchsorted(times,t)-1,0,len(dt)-1)

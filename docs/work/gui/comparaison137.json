@@ -1,0 +1,74 @@
+{
+  "relecture_200MHz": {
+    "origine": "Session A SoapySDR 200 MHz, conditions distinctes du cliché à 137 MHz.",
+    "fs": 2000000.0,
+    "center_hz": 200000000.0,
+    "agc": true,
+    "bandwidth_hz": 1536000.0,
+    "pairs": 5372640,
+    "duration_s": 2.68632,
+    "events": [
+      "capture_started",
+      "capture_stopped"
+    ],
+    "zeros": 0,
+    "discontinuity_first": false,
+    "one_ms": {
+      "windows": 2686,
+      "median_dbfs": -18.56118392944336,
+      "min_dbfs": -21.957109451293945,
+      "dips_below_median_2db": 28,
+      "first_low_start_ms": 65,
+      "last_low_start_ms": 2657,
+      "period_ms": 96,
+      "period_min_max_ms": [
+        96,
+        96
+      ],
+      "median_dip_raw_db": -3.1898059844970703,
+      "median_dip_hann_db": -3.5287840349149917
+    },
+    "folded": {
+      "periods": 27,
+      "step_us": 50.0,
+      "duration_below_median_2db_ms": 1.3,
+      "median_level_in_dip_db": -3.5606861114501953
+    },
+    "compare_dc": {
+      "description": "Grilles de 2 Hz alignées sur les mêmes centres de Hann, q=0, D=1000.",
+      "windows": 5,
+      "rbw_hz": 2.0,
+      "fir_radius_iq": 34990,
+      "dc_filter_gain": 0.9999999999999998,
+      "raw_dc_dbfs_hz": -77.40736714825073,
+      "b_dc_dbfs_hz": -77.40736243688606,
+      "reference_100_to_700_hz_both_sides_dbfs_hz": -78.88888045201269,
+      "dc_minus_reference_db": 1.481513303761965,
+      "peak_error_700hz_db": 0.00015744801106620798
+    },
+    "first_1500ms": "IQ A · [671514480, 674514480[ · 1,500000 s · 2 000 000 éch/s\nPaires I = Q = 0 · 0 · plus longue suite 0 (0,0000 ms)\nPuissance sur 1,000 ms · médiane -18,56 dBFS · minimum -21,92 dBFS à t 336,110740 s\n15 creux ≥ 2 dB · minima principaux · t 336,110740 s (-3,36 dB) · t 335,918740 s (-3,34 dB) · t 336,302740 s (-3,27 dB)\nEspacement régulier sur 14 intervalles · ≈ 96,00 ms · 10,42 Hz\nTemps relatifs à l’origine IQ, au centre de chaque fenêtre de puissance.\nA avant correction · 3 FFT Hann disjointes · RBW 2,000 Hz\n0 Hz · -75,80 dBFS/Hz · fond moyen des deux côtés (100,00 à 700,00 Hz) · -78,84 dBFS/Hz · écart +3,04 dB\nEstimation limitée à cet extrait et sensible aux raies voisines. Un creux seul ne démontre ni perte IQ ni panne."
+  },
+  "capture_137MHz": {
+    "qualification": "Cliché 137 MHz annoté uniquement. Les couleurs ne sont pas des puissances étalonnées. Pas d’IQ correspondants.",
+    "A_faint_rows_t_s": [
+      37.3745,
+      37.3755,
+      37.3605,
+      37.3345
+    ],
+    "A_green_0_255": [
+      44.19,
+      57.9,
+      71.91,
+      95.89
+    ],
+    "A_typical_green": 122.20500020782244,
+    "A_window_ms": 1,
+    "A_visible_ms": 90,
+    "B_bins_hz": 2,
+    "B_average_fft": 74,
+    "B_floor_70_to_100_hz_visual_dbfs_hz": -81.14285714285714,
+    "B_bottom_visible_at_center_dbfs_hz": -95.0,
+    "B_limit": "Le tracé atteint le bas de l’échelle. Le minimum au zéro ne peut pas être chiffré exactement."
+  }
+}

@@ -210,3 +210,47 @@ def test_tracking_dialog(monkeypatch):
     dialog.close()
     owner.close()
     app.processEvents()
+
+
+def test_g05_inspection_during_continuous_tracking(monkeypatch,tmp_path):
+    """Le dernier état de suivi ne remplace jamais celui d’une ligne historique."""
+    from PyQt5 import QtWidgets as W
+    from deepspace.gui import Observatory
+    monkeypatch.setenv("QT_QPA_PLATFORM","offscreen")
+    app=W.QApplication.instance() or W.QApplication([])
+    w=Observatory(tmp_path)
+    frames=list(stream())
+    try:
+        w.rf=RF(CENTER)
+        w.start("Simulation",lambda _:frames[:9],CFG,realtime=False)
+        assert w.pipe.done.wait(4) and not w.pipe.error
+        w.tick()
+        a,b=w.scope.values()
+        a.flush()
+        b.flush()
+        product=w.pipe.product
+        law=w.pipe.current_law
+        assert product.count==8 and law.target=="Test"
+        line=a.shown[-1]
+        w.select("A",20.,21.,line.t0,line.t1)
+        w.select("A",20.,20.,line.t0,line.t1)
+        w.configure(CFG)
+        w.request_fft("B",FFT(256))
+        w.cancel_change()
+        assert w.pipe.product is product and w.pipe.current_law is law
+        assert w.cfg.law.source==CONTINUOUS
+        w.vfo["B"].adjust(1)
+        w.end_gesture()
+        assert w.cfg.law.source==CONTINUOUS and w.cfg.law.bias==1
+        w.return_prediction()
+        assert w.cfg.law==CFG.law
+        w.start("Simulation",lambda _:frames[:34],CFG,realtime=False)
+        assert w.pipe.done.wait(4)
+        w.tick()
+        a.flush()
+        assert w.pipe.reason=="Modèle expiré" and w.pipe.product is None
+        assert a.last.stop==frames[33].end
+        assert w.epoch_q() is None
+    finally:
+        w.close()
+        app.processEvents()

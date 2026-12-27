@@ -91,13 +91,13 @@ def pointing_summary(frame):
             f"{age_txt} • {quality}")
 
 
-def open_live(settings, stop, report):
+def open_live(settings, stop, report, *, radio=None):
     """Lancement explicite seulement. Jamais de suivi d'aujourd'hui injecté dans un fichier."""
     session = uuid4().hex
     if settings["name"] == "SDRBridge":
         frames = udp_frames(stop, session=session, on_error=report, **settings["bridge"])
     elif settings["name"] == "SoapySDR":
-        frames = soapy_frames(stop, session=session, on_error=report, **settings["soapy"])
+        frames = soapy_frames(stop, session=session, on_error=report, link=radio, **settings["soapy"])
     else:
         raise ValueError("Mode de réception directe inconnu")
     config = settings.get("antrack", {})

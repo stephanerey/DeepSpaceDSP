@@ -23,6 +23,7 @@ class Spectrum:
     radius: int = 0  # support FIR de chaque côté, en échantillons source
     segment: str = "S1"
     context: AxisContext | None = None
+    acquisition: object = None
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,8 @@ class FFT:
     @lru_cache(maxsize=12)
     def grid(self, fs):
         w = signal.get_window(self.window,self.n,fftbins=True)
+        if not np.isfinite(fs) or fs<=0 or not np.isfinite(w).all() or abs(w.sum())<1.e-12:
+            raise ValueError("Grille ou normalisation de la fenêtre invalide")
         hz = np.fft.fftshift(np.fft.fftfreq(self.n*self.pad,1/fs))
         return hz, w, fs*np.sum(w*w), fs*np.sum(w*w)/w.sum()**2
 

@@ -132,6 +132,88 @@ def present(main,reader,index=-1):
     return dlg
 
 
+class WeightModel(C.QAbstractTableModel):
+    headers = ("Tronçon", "Durée (s)", "Poids", "Exclure")
+
+    def __init__(self,total,chunk,weights):
+        super().__init__()
+        if not np.isfinite([total,chunk]).all() or total<=0 or chunk<=0:
+            raise ValueError("Durée de tronçon positive requise")
+        self.total,self.chunk = total,chunk
+        self.rows = int(np.ceil(total/chunk))
+        if self.rows>2**31-1:
+            raise ValueError("Augmenter la durée des tronçons")
+        self.weights = {i:x for i,x in weights.items() if 0<=i<self.rows and x>0}
+        self.excluded = {i for i,x in weights.items() if 0<=i<self.rows and x==0}
+
+    def rowCount(self,parent=C.QModelIndex()):
+        return 0 if parent.isValid() else self.rows
+
+    def columnCount(self,parent=C.QModelIndex()):
+        return 4
+
+    def headerData(self,section,orientation,role):
+        if role==C.Qt.DisplayRole and orientation==C.Qt.Horizontal:
+            return self.headers[section]
+
+    def data(self,index,role):
+        if not index.isValid():
+            return
+        i,j = index.row(),index.column()
+        if role==C.Qt.CheckStateRole and j==3:
+            return C.Qt.Checked if i in self.excluded else C.Qt.Unchecked
+        if role in (C.Qt.DisplayRole,C.Qt.EditRole) and j!=3:
+            value = (i+1,round(min(self.chunk,self.total-i*self.chunk),6),self.weights.get(i,1.))[j]
+            return str(value).replace(".",",")
+
+    def flags(self,index):
+        flags = super().flags(index)
+        if index.column()==2:
+            return flags|C.Qt.ItemIsEditable
+        return flags|C.Qt.ItemIsUserCheckable if index.column()==3 else flags
+
+    def setData(self,index,value,role):
+        i,j = index.row(),index.column()
+        if role==C.Qt.CheckStateRole and j==3:
+            (self.excluded.add if value==C.Qt.Checked else self.excluded.discard)(i)
+        elif role==C.Qt.EditRole and j==2:
+            try:
+                number = float(str(value).replace(",","."))
+            except ValueError:
+                return False
+            if not np.isfinite(number) or number<0:
+                return False
+            if number==0:
+                self.excluded.add(i)
+            else:
+                self.weights[i] = number
+                self.excluded.discard(i)
+        else:
+            return False
+        self.dataChanged.emit(self.index(i,2),self.index(i,3))
+        return True
+
+
+class WeightList(W.QWidget):
+    def __init__(self,total,chunk,weights=None):
+        super().__init__()
+        form = W.QVBoxLayout(self)
+        label = W.QLabel("Durée de la plage par tronçon. Les lacunes, le filtre et les FFT incomplètes réduisent la durée utile. Double clic pour modifier un poids.")
+        label.setWordWrap(True)
+        form.addWidget(label)
+        self.model = WeightModel(total,chunk,weights or {})
+        table = W.QTableView(objectName="measurementWeights")
+        table.setModel(self.model)
+        table.verticalHeader().hide()
+        table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
+        form.addWidget(table)
+        self.apply = W.QPushButton("Appliquer",objectName="applyWeights")
+        form.addWidget(self.apply)
+
+    def values(self):
+        return {**self.model.weights,**{i:0. for i in self.model.excluded}}
+
+
 class Task(C.QThread):
     result=C.pyqtSignal(object)
     problem=C.pyqtSignal(str)
@@ -179,9 +261,14 @@ def run(main):
     choose.setChecked(main.pick is not None)
     form.addRow(choose)
     duration=W.QDoubleSpinBox()
-    duration.setRange(.01,7200.)
-    duration.setValue(20.)
+    from .mode_analysis import retained,archive_tail,search_config
+    span=archive_tail(main.reader,f) if main.reader else retained(p)
+    available=(span[1]-span[0])/f.fs if span else 0.
+    duration.setDecimals(8)
+    duration.setRange(.00000001,7200.)
+    duration.setValue(min(20.,available))
     form.addRow("Dernières secondes reçues",duration)
+    form.addRow(W.QLabel(f"Plage contiguë disponible · {available:.6f} s"))
     half=W.QDoubleSpinBox()
     half.setRange(.001,1e6)
     half.setDecimals(4)
@@ -212,33 +299,45 @@ def run(main):
     chunk.setRange(.1,3600)
     chunk.setValue(60)
     form.addRow("Tronçon en s",chunk)
-    weights=W.QLineEdit("{}")
-    form.addRow('Poids des spectres · JSON {"0": 0.5}',weights)
+    weights=WeightList(max(duration.value()/2,1.e-8),chunk.value())
+    weights.apply.hide()
+    def resize_weights(*_):
+        span_s=duration.value()
+        if choose.isChecked() and main.pick:
+            span_s=(main.pick["stop"]-main.pick["start"])/f.fs
+        model=WeightModel(span_s/(2 if holdout.isChecked() else 1),chunk.value(),weights.values())
+        weights.findChild(W.QTableView).setModel(model)
+        weights.model=model
+    for field in (duration,chunk):
+        field.valueChanged.connect(resize_weights)
+    choose.toggled.connect(resize_weights)
+    holdout.toggled.connect(resize_weights)
+    resize_weights()
+    form.addRow(weights)
     form.addRow(W.QLabel("Estimation hors recouvrement, 11 FFT par fenêtre et trois réductions témoins.\n"
                            "Les poids affectent les spectres comparés. La grille reste non pondérée."))
     controls(dlg,form)
     if not dlg.exec_():
         return
     if choose.isChecked():
-        f=main.selection()
+        load=main.selected_iq()
     else:
-        start=max(f.origin,f.end-round(f.fs*duration.value()))
-        if main.reader:
-            start=max(start,int(next(part for part in main.reader.parts if part['product']=='A')['source_start']))
-            x=main.reader.extract(start,f.end,segment=f.segment)
-        else:
-            x=p.extract(start,f.end,f.segment)
-        f=replace(f,iq=x,first=start)
-    cfg,rf,ctx=main.cfg,main.rf,main.context()
-    args=dict(weights={int(k):float(v) for k,v in json.loads(weights.text()).items()},chunk_s=chunk.value(),
+        start=f.end-round(f.fs*duration.value())
+        if not span or start<span[0]:
+            raise ValueError("Plage A trop courte. Réduire la durée ou ouvrir une session A.")
+        from .mode_analysis import freeze
+        load=freeze(p,main.reader,(start,f.end,f.segment)).read
+    cfg,rf,ctx=search_config(main.cfg),main.rf,main.context()
+    revision=getattr(p,"revision",None)
+    args=dict(weights=weights.values(),chunk_s=chunk.value(),
               slopes=np.arange(-5,6)*step.value(),span_hz=half.value(),holdout=holdout.isChecked())
     reader=main.reader
     sessions=main.sessions
     off_path=off_file.text().strip()
-    if off_path:
-        f=replace(f,meta={**f.meta,"target":ctx.get("target"),"provenance":ctx.get("provenance")})
     def job():
+        f=load()
         if off_path:
+            f=replace(f,meta={**f.meta,"target":ctx.get("target"),"provenance":ctx.get("provenance")})
             count=f.count//2 if args["holdout"] else f.count
             args["off"],args["off_rf"]=load_off(off_path,f,count)
         settings,report,data=examine(f,cfg,rf,**args)
@@ -255,6 +354,9 @@ def run(main):
     main.jobs.append(task)
     main.notice.setText("Analyse en cours · les vues restent disponibles")
     def published(r):
+        if p is not main.pipe or revision!=getattr(p,"revision",None):
+            main.notice.setText(f"Recherche antérieure archivée · {r.path.name}")
+            return
         main.notice.setText(f"Fiche et témoins enregistrés · {r.path.name}")
         main.guard(lambda:present(main,r))
     task.result.connect(published)
@@ -284,11 +386,30 @@ def reduction(main):
         raise ValueError("Ouvrez une capture A close du dossier sessions")
     if main.jobs:
         raise ValueError("Calcul en cours")
-    weights,ok=W.QInputDialog.getText(main,"Reprise depuis le dernier tronçon valide",
-            'Poids par minute depuis le début, 0 exclut le tronçon. Exemple {"2": 0}',text='{}')
-    if not ok:
-        return
-    weights={int(k):float(v) for k,v in json.loads(weights).items()}
+    first=next(r.frames(block=1),None)
+    if first is None:
+        raise ValueError("Session sans IQ A")
+    end=int(next(p for p in reversed(r.parts) if p["product"]=="A")["source_end_exclusive"])
+    editor=WeightList((end-first.first)/first.fs,60.)
+    editor.apply.setText("Intégrer depuis le dernier tronçon valide")
+    if hasattr(main,"inspect_widget"):
+        dock=main.inspect_widget("Intégration longue · poids par minute",editor,side="B")
+    else:
+        dock=editor
+        editor.setWindowTitle("Intégration longue · poids par minute")
+        main.windows.append(editor)
+        editor.show()
+    def launch():
+        if main.reader is not r or main.cfg!=cfg or main.jobs:
+            main.notice.setText("Contexte modifié ou calcul en cours. Rouvrir les poids.")
+            return
+        dock.close()
+        _reduce_weighted(main,r,cfg,editor.values(),reduce_session,add_integration_history,integration_history)
+    editor.apply.clicked.connect(launch)
+    return editor
+
+
+def _reduce_weighted(main,r,cfg,weights,reduce_session,add_integration_history,integration_history):
     def compute():
         job=reduce_session(r,cfg,r.path/"checkpoint")
         result=job.reduce(weights=weights)

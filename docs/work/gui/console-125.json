@@ -1,0 +1,17 @@
+{
+  "data": "simulation",
+  "scale": 125,
+  "images": {
+    "compact-125": {
+      "logical": [
+        1093,
+        614
+      ],
+      "physical": [
+        1366,
+        768
+      ],
+      "dpr": 1.25
+    }
+  }
+}

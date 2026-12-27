@@ -27,7 +27,7 @@ def processing(parent, cfg, frame, rf=None):
     form.addRow(W.QLabel("Chaque modification ouvre une analyse et réinitialise le cumul."))
     modes=["Décalage et pente","Arrêt","Fixe","Table UTC","Facteur Antrack"]
     table=cfg.law.table
-    initial_q,initial_slope=cfg.law.q,cfg.law.slope
+    initial_q,initial_slope=cfg.law.q+cfg.law.bias,cfg.law.slope
     if table:
         modes.append("Table en cours")
         (t0,f0),(t1,f1)=table[:2]
@@ -49,7 +49,7 @@ def processing(parent, cfg, frame, rf=None):
     factor.setValue(cfg.factor)
     form.addRow("Loi sur A",mode)
     if table:
-        frequencies=[hz for _,hz in table]
+        frequencies=[hz+cfg.law.bias for _,hz in table]
         preview=W.QLabel()
         preview.setObjectName("lawPreview")
         preview.setTextFormat(C.Qt.PlainText)
@@ -96,7 +96,8 @@ def processing(parent, cfg, frame, rf=None):
     kind=mode.currentIndex()
     if kind in (0,2):
         offset=float(q.text().replace(',','.'))*1000**unit.currentIndex()
-        law=Law(offset,float(slope.text().replace(',','.')) if kind==0 else 0.)
+        slope_value=float(slope.text().replace(',','.')) if kind==0 else 0.
+        law=cfg.law if kind==0 and not table and offset==initial_q and slope_value==initial_slope else Law(offset,slope_value)
     elif kind==1:
         law=Law()
     elif kind==3:
@@ -126,7 +127,7 @@ def processing(parent, cfg, frame, rf=None):
         n.value()*int(o.currentText())//100) for n,w,p,o in ffts),dc.isChecked(),balance.isChecked())
 
 
-def raw(parent, path):
+def raw(parent, path, *, defer=False):
     from .formats import read_raw
     dlg=W.QDialog(parent)
     dlg.setWindowTitle("Déclaration des IQ bruts")
@@ -140,6 +141,7 @@ def raw(parent, path):
         form.addRow(key,widget)
     controls(dlg,form)
     if dlg.exec_():
-        return read_raw(path,fmt=fmt.currentText(),order=order.currentText(),endian=endian.currentText(),
+        args=dict(fmt=fmt.currentText(),order=order.currentText(),endian=endian.currentText(),
                         fs=float(rate.text()),center=float(center.text()) if center.text() else None,
                         utc=date.text() or None)
+        return (lambda:read_raw(path,**args)) if defer else read_raw(path,**args)

@@ -10,17 +10,23 @@ def _bounds(frame, cfg, slope, lo_error=0.):
     transition = frame.fs / (2 * cfg.factor) if cfg.factor > 1 else 0.
     dt = (frame.meta.get("time") or {}).get("uncertainty_s")
     time_hz = None if dt is None else abs(slope) * abs(dt)
-    error = lo_error + (time_hz or 0.)
+    error = (lo_error or 0.) + (time_hz or 0.)
     return useful, transition, time_hz, error
+
+
+def instant_limit(frame, cfg):
+    """Limite IQ au repos. Une trajectoire exige encore le contrôle complet."""
+    useful, transition, _, error = _bounds(frame, cfg, 0., frame.meta.get("lo_error_hz"))
+    return max(0., useful / 2 - transition - error)
 
 
 def _envelope(law, start, stop):
     """Le maximum en valeur absolue d'une loi affine par morceaux est à un sommet."""
     if not law.table:
-        return [(t, law.q + t * law.slope) for t in (start, stop)], abs(law.slope)
+        return [(t, law.q + law.bias + t * law.slope) for t in (start, stop)], abs(law.slope)
     q0, q1 = law.evaluate([start, stop])[0]
     points = [(start, float(q0))]
-    points.extend((t, q) for t, q in law.table if start < t < stop)
+    points.extend((t, q+law.bias) for t, q in law.table if start < t < stop)
     points.append((stop, float(q1)))
     slopes = (abs((q - p) / (t - s)) for (s, p), (t, q) in zip(law.table, law.table[1:])
               if s <= stop and t >= start)
@@ -57,7 +63,7 @@ def tuning(frame, rf, cfg, horizon=60., lo_error=0., avoid_dc=0., law=None):
         stop = min(stop, law.table[-1][0])
     points, slope = _envelope(law, start, stop)
     useful, transition, time_hz, error = _bounds(
-        frame, cfg, slope, max(lo_error, frame.meta.get("lo_error_hz", 0.)))
+        frame, cfg, slope, max(lo_error, frame.meta.get("lo_error_hz") or 0.))
     low = min(q for _, q in points)
     high = max(q for _, q in points)
     limit = useful / 2 - transition - error

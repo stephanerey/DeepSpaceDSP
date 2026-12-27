@@ -46,9 +46,10 @@ PALETTES = {
     "Thermique": ("#070a12", "#481b64", "#b6244b", "#ef6e21", "#ffdd65", "#ffffff"),
     "Monochrome": ("#070d1d", "#dceaf4"),
 }
-TRACES = ("Instantané", "Moyenne", "Minimum", "Maximum", "Décroissance",
+TRACES = ("Instantané", "Moyenne visuelle", "Minimum", "Maximum", "Décroissance",
           "Persistance", "Référence", "Écart (dB)")
 LIMITS = {
+    "line_ffts": (0, 2_000_000),
     "width": (1, 4), "decay": (0.01, 100.), "db_div": (1, 30),
     "base": (-300., 100.), "threshold": (-300., 100.),
     "floor": (-300., 100.), "ceiling": (-300., 100.),
@@ -60,6 +61,7 @@ LIMITS = {
 class Appearance:
     version: int = 1
     trace: str = "Instantané"
+    show_cumulative: bool = False
     color: str = "#39d5e4"
     width: int = 1
     decay: float = 6.
@@ -78,13 +80,27 @@ class Appearance:
     contrast: float = 1.
     seconds: float = 0.
     history: int = 180
+    line_ffts: int = 0
     aggregation: str = "Moyenne"
     rf_axis: bool = False
     utc_axis: bool = False
+    clock_visible: bool = True
+    clock_mode: str = "local"
 
     def update(self, options: dict):
         if not isinstance(options, dict) or set(options).difference(f.name for f in fields(self)):
             raise ValueError("Champs d’affichage inconnus")
+        options = dict(options)
+        if "clock_mode" in options:
+            if options["clock_mode"] not in ("local", "utc", "relative"):
+                raise ValueError("Référentiel horaire inconnu")
+            options["utc_axis"] = options["clock_mode"] == "utc"
+        elif "utc_axis" in options:
+            options["clock_mode"] = "utc" if options["utc_axis"] else "relative"
+        if "seconds" in options:
+            options.setdefault("line_ffts", 0)
+        if options.get("trace") == "Moyenne":
+            options["trace"] = "Moyenne visuelle"
         obj = replace(self, **options)
         if type(obj.version) is not int or obj.version != 1:
             raise ValueError("Version du profil d’affichage incompatible")
@@ -164,8 +180,21 @@ class DisplayEditor(W.QDialog):
         self._number("threshold", "Seuil", " dB")
         self.form = W.QFormLayout(waterfall)
         self.form.setContentsMargins(14, 14, 14, 14)
-        self._toggle("utc_axis", "Axe UTC si horloge qualifiée")
-        self._number("seconds", "Durée par ligne", " s", 3).setSpecialValueText("Une FFT")
+        from .clocks import MODES
+        self._toggle("clock_visible", "Repères horaires sur cette vue")
+        modes = W.QComboBox()
+        for key, name in MODES.items():
+            modes.addItem(name, key)
+        modes.setCurrentIndex(modes.findData(profile.clock_mode))
+        self.form.addRow("Heure des deux vues", modes)
+        self.readers["clock_mode"] = modes.currentData
+        self.readers["utc_axis"] = lambda: modes.currentData() == "utc"
+        count = self._number("line_ffts", "FFT par ligne", "")
+        count.setSpecialValueText("Selon la durée")
+        seconds = self._number("seconds", "Durée par ligne", " s", 3)
+        seconds.setSpecialValueText("Une FFT")
+        seconds.setDisabled(bool(count.value()))
+        count.valueChanged.connect(lambda value: seconds.setDisabled(bool(value)))
         self._number("history", "Historique", " lignes")
         self._choices("aggregation", "Agrégation", ["Moyenne", "Maximum"])
         self.palette = self._choices("palette", "Palette", [*PALETTES, "Personnalisée"])

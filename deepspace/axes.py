@@ -15,6 +15,8 @@ class AxisContext:
     utc_origin: datetime | None
     uncertainty: float | None
     law: Law | None = None
+    pc_origin: datetime | None = None
+    method: str | None = None
 
     @classmethod
     def from_frame(cls, frame: Frame, stride=1, law=None):
@@ -40,7 +42,19 @@ class AxisContext:
             except (TypeError, KeyError, ValueError, OverflowError):
                 # The IQ interval stays available even if its UTC is malformed.
                 anchor = error = None
-        return cls(frame.epoch, frame.origin, center, clock.get("clock_revision"), anchor, error, law)
+        # A PC receive timestamp is a display hint only. No fallback in utc().
+        pc = None
+        sample = frame.meta.get("pc_anchor")
+        if type(sample) is int and sample >= 0:
+            try:
+                instant = datetime.fromisoformat(frame.meta["pc_rx_utc"])
+                if instant.utcoffset() is not None:
+                    elapsed = (sample - frame.origin) / (frame.fs * stride)
+                    pc = instant.astimezone(timezone.utc) - timedelta(seconds=elapsed)
+            except (TypeError, KeyError, ValueError, OverflowError):
+                pass
+        return cls(frame.epoch, frame.origin, center, clock.get("clock_revision"),
+                   anchor, error, law, pc, clock.get("method"))
 
     def utc(self, seconds):
         if self.utc_origin is not None:

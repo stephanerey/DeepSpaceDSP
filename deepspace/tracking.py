@@ -85,7 +85,7 @@ class TrackingEngine:
         if len(points) > 4096:
             raise ValueError("Trop de points pour cette durée de FFT")
         self.current_law = Law(source=CONTINUOUS, target=state["target"], table=points,
-                               valid_until=points[-1][0], phase0=float(phase))
+                               valid_until=points[-1][0], phase0=float(phase), bias=self.cfg.law.bias)
         self.last_report = report
         return True
 

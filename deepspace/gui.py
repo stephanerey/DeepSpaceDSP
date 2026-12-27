@@ -15,15 +15,21 @@ from .dsp import Config,Engine,FFT,Law
 from .model import RF,Frame
 from .pipeline import Pipeline
 from .storage import Reader,Writer,estimate,publish
-from .timeline import simulation
+from .simulator import Simulator, NARROW, WIDE, WIDE_CONFIG, initial
 from .views import Scope,app_icon
+from . import console
+from .tuning_ui import Tuning
+from .tracking import CONTINUOUS
+from .station import station_rf,legacy,displaced
+from .dial import fmt,metric
+from .results import Product,save_product
 
 ROOT=Path(__file__).resolve().parents[1]
 from .theme import DIALOG_STYLE
 
 STYLE="""
 QMainWindow, QDialog, QMenuBar, QStatusBar, QToolBar {background:#071522;}
-QWidget {color:#dceaf4; font-family:'Segoe UI'; font-size:13px;}
+QWidget {color:#dceaf4; font-family:'Segoe UI'; font-size:12px;}
 QToolBar {border:none; spacing:5px; padding:4px;}
 QToolBar::separator {background:#29465d; width:1px; margin:4px;}
 QToolBar QToolButton, QPushButton, QComboBox, QToolButton, QSpinBox, QDoubleSpinBox, QLineEdit {
@@ -40,10 +46,10 @@ QLabel#badge {font-size:13px; font-weight:bold; padding:5px 10px; background:#47
 QLabel#title {font-size:17px; font-weight:bold; padding:0 12px 0 5px; color:#39d5e4;}
 QLabel#info {color:#b4cde1; padding:3px 8px;}
 QLabel#notice {background:#102236; color:#74e5b9; padding:5px 10px;}
-""" + DIALOG_STYLE
+""" + console.SHEET + DIALOG_STYLE
 
 
-class Observatory(W.QMainWindow):
+class Observatory(Tuning,W.QMainWindow):
     batch=C.pyqtSignal(object)
 
     def __init__(self,home=ROOT,*,atelier=False):
@@ -62,6 +68,13 @@ class Observatory(W.QMainWindow):
         self.resize(1390,840)
         self.resize(self.size().boundedTo(W.QApplication.primaryScreen().availableSize()))
         self.source_settings={}
+        self.simulator=self.sim_fs=self.sim_pending=None
+        self.init_tuning()
+        self.rf=RF(None)
+        self.clock_panel=None
+        self.fft_key=None
+        self.open_generation=0
+        self.closing=False
         self.reader=self.pick=self.pipe=self.saved_range=None
         self.mode="Simulation"
         self.cfg=Config()
@@ -78,17 +91,20 @@ class Observatory(W.QMainWindow):
             dock.setObjectName(key)
             widget=Scope(key)
             widget.selected.connect(lambda *args,k=key:self.select(k,*args))
+            widget.tuneRequested.connect(lambda *args,k=key:self.guard(lambda:self.tune_signal(k,*args)))
             self.scope[key]=widget
-            dock.setWidget(widget)
             self.addDockWidget(area,dock)
             self.docks.append(dock)
-        self.scope["A"].bandChanged.connect(self.band)
+        self.scope["A"].bandChanged.connect(lambda low,high:self.guard(lambda:self.band(low,high)))
         self.scope["B"].restore({"seconds":0.})
         self.build()
+        if not (self.local/"display.json").exists():
+            C.QTimer.singleShot(0,self.redock)
         from .displays import DockRecovery
         self.recovery=DockRecovery(self,self.docks,self.redock)
         self.batch.connect(self.draw)
         self.timer=C.QTimer(self,interval=100)
+        self.timer.setTimerType(C.Qt.PreciseTimer)
         self.timer.timeout.connect(self.tick)
         if not atelier:
             self.load_profiles()
@@ -99,7 +115,7 @@ class Observatory(W.QMainWindow):
         try:
             return fun()
         except Exception as exc:
-            self.notice.setText("⚠  "+str(exc))
+            self.warn(exc)
             if self.pipe:
                 self.pipe.report(str(exc))
 
@@ -116,9 +132,10 @@ class Observatory(W.QMainWindow):
         return bar
 
     def build(self):
-        menu=self.menuBar()
+        menu=self.navigation_menu=W.QMenuBar(self)
         self.source_menu=menu.addMenu("Sources")
-        self.action(self.source_menu,"Simulation reproductible",self.demo)
+        self.action(self.source_menu,"Simulation",self.demo)
+        self.action(self.source_menu,"Simulation large bande · 2 Méch/s",self.wide_demo)
         self.action(self.source_menu,"Ouvrir une session ou un fichier…",self.open_file)
         self.action(self.source_menu,"Récepteur, Bridge et Antrack…",self.live)
         self.action(self.source_menu,"Réglages de conversion RF…",self.conversions)
@@ -147,7 +164,7 @@ class Observatory(W.QMainWindow):
         self.action(reader,"Exporter la sélection en SigMF…",self.sigmf)
         results=menu.addMenu("Résultats")
         self.action(results,"Annoter…",self.note)
-        self.action(results,"Exporter le spectre et sa provenance",self.export)
+        self.action(results,"Exporter le produit affiché",self.export_async)
         self.action(results,"Journal et mesures",self.journal)
         self.science_menu=menu.addMenu("Analyses")
         self.action(self.science_menu,"Paramètres DSP…",self.settings)
@@ -160,39 +177,19 @@ class Observatory(W.QMainWindow):
         from . import astro_ui
         astro_ui.install(self)
         from .atelier import guide
-        self.action(menu.addMenu("Aide"),"Guide de test et Voyager 1…",lambda:guide(self))
-        top=self.bar()
-        top.addWidget(W.QLabel("DeepSpaceDSP",objectName="title"))
-        self.badge=W.QLabel(objectName="badge")
-        top.addWidget(self.badge)
-        self.action(top,"Simulation",self.demo)
-        self.action(top,"Ouvrir",self.open_file)
-        self.action(top,"Arrêt",self.halt)
-        top.addSeparator()
-        self.rec=self.action(top,"●  Enregistrer",self.capture)
-        self.action(top,"Revoir",self.last_record)
-        top.addSeparator()
-        self.action(top,"Loi et FFT",self.settings)
-        self.cum=self.action(top,"Cumul B",lambda _:self.show_mean(),True)
-        self.susp=self.action(top,"Suspendre DSP",self.suspend,True)
-        self.action(top,"Recherche",lambda:research_ui.run(self))
-        self.action(top,"Journal",self.journal)
-        self.addToolBarBreak()
-        self.info=W.QLabel(objectName="info")
-        self.bar().addWidget(self.info)
-        bottom=self.bar(C.Qt.BottomToolBarArea)
-        self.pause=self.action(bottom,"Pause lecture",self.pause_read,True)
-        self.speed=dialogs.box(["×1","×2","×4","×10","×50"],"×10")
-        self.speed.currentIndexChanged.connect(self.change_speed)
-        bottom.addWidget(self.speed)
-        self.action(bottom,"Rejouer",self.replay_pick)
-        self.action(bottom,"Annoter",self.note)
-        self.action(bottom,"Exporter",self.export)
-        self.notice=W.QLabel("Glissez la bande dans A ou sélectionnez un signal dans le waterfall B.",objectName="notice")
-        self.notice.setSizePolicy(W.QSizePolicy.Expanding,W.QSizePolicy.Preferred)
-        bottom.addWidget(self.notice)
-        self.health=W.QLabel(objectName="info")
-        self.statusBar().addWidget(self.health,1)
+        self.measures=menu.actions()[-1].menu()
+        self.help_menu=menu.addMenu("Aide")
+        self.action(self.help_menu,"Guide de test et Voyager 1…",lambda:guide(self))
+        console.navigation(self,views,reader,results)
+        console.mount(self)
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        if hasattr(self,"top_right"):
+            self.brand.setVisible(self.width()>=1040)
+            self.logs.setVisible(self.width()>=930)
+            self.annotation.setVisible(self.width()>=910)
+            self.top_right.adjustSize()
 
     def redock(self,stack=False):
         for d in self.docks:
@@ -207,29 +204,47 @@ class Observatory(W.QMainWindow):
         self.notice.setText("Débit soutenu · historique de 90 lignes, tracés sans remplissage")
 
     def save_profiles(self):
+        publish(self.local/"station.json",dict(version=2,profile=self.station_profile))
+        publish(self.local/"methods.json",dict(version=2,methods=self.modes.profile()))
         publish(self.local/"source.json",dict(version=1,settings=self.source_settings))
-        publish(self.local/"processing.json",dict(version=1,config=asdict(self.cfg)))
+        publish(self.local/"processing.json",dict(version=1,config=asdict(self.cfg),
+                simulation_fs=self.simulator.fs if self.simulator else None))
         publish(self.local/"display.json",dict(version=1,screens=self.recovery.topology(),views={k:v.settings() for k,v in self.scope.items()},
                 geometry=bytes(self.saveGeometry().toHex()).decode(),state=bytes(self.saveState().toHex()).decode()))
 
     def load_profiles(self):
-        for name in ["source","processing","display"]:
+        for name in ["source","processing","display","station","methods"]:
             path=self.local/(name+".json")
             if not path.exists():
                 continue
             try:
                 entry=json.loads(path.read_text(encoding="utf-8"))
+                if name in ("station","methods") and entry["version"]==2:
+                    if name=="methods":
+                        self.modes.restore(entry["methods"])
+                    else:
+                        station_rf(None,entry["profile"])
+                        self.station_profile=entry["profile"]
+                    continue
                 if entry["version"]!=1:
                     raise ValueError("Profil incompatible")
                 if name=="source":
                     self.source_settings=entry['settings']
                 elif name=="processing":
-                    self.cfg=Config.load(entry["config"])
-                    if self.pipe:
-                        self.configure(self.cfg)
+                    if self.pipe is None:
+                        self.cfg=Config.load(entry["config"])
+                        self.sim_fs=entry.get("simulation_fs")
+                    elif not self.pipe.live and not self.pipe.recording and not self.reader:
+                        self.configure(Config.load(entry["config"]))
                 else:
                     for k,v in entry["views"].items():
                         self.scope[k].restore(v)
+                    clock=next((v["clock_mode"] for v in entry["views"].values() if "clock_mode" in v),None)
+                    if clock is None and any(v.get("utc_axis") for v in entry["views"].values()):
+                        clock="utc"
+                    if clock:
+                        for scope in self.scope.values():
+                            scope.set_clock(clock)
                     self.restoreGeometry(C.QByteArray.fromHex(entry["geometry"].encode()))
                     self.restoreState(C.QByteArray.fromHex(entry["state"].encode()))
                     self.recovery.restore(entry.get("screens"))
@@ -237,44 +252,154 @@ class Observatory(W.QMainWindow):
                 self.notice.setText(f"Profil {name} ignoré · {exc}")
 
     def halt(self):
+        if self.pipe.recording:
+            self.pipe.end_record()
         self.loop.setChecked(False)
         self.pipe.stop.set()
         self.notice.setText("Arrêt demandé · finalisation des données acceptées")
 
-    def start(self,mode,source,cfg,reader=None,live=False,preload=0.,realtime=True):
+    def toggle_source(self):
+        if not self.pipe.done.is_set():
+            self.halt()
+        elif self.reader:
+            self.replay(*self.saved_range)
+        elif self.mode in ("SDRBridge","SoapySDR"):
+            self.start_live(self.source_settings)
+        elif self.simulator:
+            self.simulate(self.cfg,self.simulator.fs,self.rf,self.station,self.simulator.carrier)
+        elif self.mode=="Fichier":
+            self.open_file()
+        else:
+            self.demo()
+
+    def switch_source(self,name):
+        self.panels["A"].source.setCurrentText(self.mode.split()[0])
+        if self.pipe.recording:
+            raise ValueError("Clore la capture avant tout changement de source")
+        if name=="Simulation":
+            self.demo()
+        elif name=="SoapySDR":
+            self.radio_inspect()
+        elif name=="SDRBridge":
+            self.live("SDRBridge")
+        else:
+            self.open_file()
+
+    def start(self,mode,source,cfg,reader=None,live=False,preload=0.,realtime=True,*,link=None,station=None):
         if self.pipe:
-            self.pipe.close()
+            if self.pipe.recording:
+                raise ValueError("Clore la capture avant de changer de source")
+            self.pipe.stop.set()
+            if self.pipe.live and not self.pipe.done.is_set() or self.pipe.writer_state=="Finalisation":
+                self.open_generation+=1
+                generation=self.open_generation
+                old=self.pipe
+                pending_rf=self.rf
+                self.rf=old.rf
+                self.notice.setText("Finalisation de la source avant ouverture…")
+                def resume():
+                    if generation!=self.open_generation or self.closing:
+                        return
+                    if not old.done.is_set() and (old.live or old.writer_state=="Finalisation"):
+                        C.QTimer.singleShot(60,resume)
+                        return
+                    self.rf=pending_rf
+                    self.guard(lambda:self.start(mode,source,cfg,reader,live,preload,realtime,link=link,station=station))
+                C.QTimer.singleShot(60,resume)
+                return
+        self.restart=None
+        self.open_generation+=1
+        self.debounce.stop()
+        self.change=self.gesture=self.waiting=None
+        self.confirm.hide()
+        self.radio=link
+        self.ranges=[]
+        self.show_fi=False
+        self.station=station if station is not None else legacy(asdict(self.rf))
         self.mode,self.reader,self.cfg=mode,reader,cfg
-        self.badge.setText(mode.upper())
+        self.inspector.set_source(self.source_settings,mode=="SoapySDR" and live)
+        self.chain.load(self.station)
+        self.panels["A"].source.setCurrentText(mode.split()[0])
+        self.panels["A"].keep.setChecked(True)
+        self.badge.setText("●  "+mode)
         self.pick=None
         self.pipe=Pipeline(cfg,rf=self.rf)
+        self.pipe.station=self.station
+        if self.clock_panel:
+            self.diagnostic.clear()
+            self.analyse_iq.setEnabled(True)
         self.pause.setChecked(False)
         self.susp.setChecked(False)
-        self.pause.setEnabled(reader is not None)
-        self.speed.setEnabled(reader is not None)
+        self.playback.setVisible(reader is not None)
         self.change_speed()
         self.rec.setText("●  Enregistrer")
+        self.adjust.setChecked(False)
         for view in self.scope.values():
-            view.reset()
             view.freeze(False)
+            view.reset()
+            view.set_live(live)
+        self.scope["A"].restore({"rf_axis":bool(self.rf.chain)})
         self.band_dirty=True
-        self.pipe.start(source(self.pipe),realtime,preload,live)
-        self.notice.setText("Glissez la bande dans A ou sélectionnez un signal dans le waterfall B.")
+        self.fft_key=None
+        blocks=source(self.pipe)
+        self.simulator=blocks if isinstance(blocks,Simulator) else None
+        self.sim_pending=None
+        self.pipe.start(blocks,realtime,preload,live)
+        self.notice.setText("Clic pour inspecter · double-clic sur un signal pour accorder B")
+        self.identify()
+        self.status()
+
+    def simulate(self,cfg,fs,rf=None,station=None,carrier=None):
+        if self.pipe and self.pipe.recording:
+            raise ValueError("Clore la capture avant de passer en simulation")
+        self.loop.setChecked(False)
+        self.rf=rf or RF(100e6,((8300e6,1),))
+        carrier=carrier or (Config().law if fs==NARROW else Law(cfg.law.q,cfg.law.slope))
+        generator=Simulator(self.rf,fs,carrier)
+        self.start("Simulation",lambda _:generator,cfg,preload=24. if fs==NARROW else .3,station=station)
 
     def demo(self):
-        self.loop.setChecked(False)
-        self.rf=RF(100e6,((8300e6,1),))
-        self.start("Simulation",lambda _:simulation(),self.cfg if self.pipe is None else Config(),preload=24.)
+        startup=self.pipe is None
+        saved=self.cfg
+        cfg,fs=initial(saved,self.sim_fs) if startup else (Config(),NARROW)
+        self.simulate(cfg,fs)
+        if fs==WIDE:
+            self.notice.setText("Simulation 2 Méch/s · accord mémorisé compatible · A et B réglables localement")
+        elif startup and saved!=cfg:
+            self.warn("Ancien réglage incompatible avec la simulation · loi de démonstration chargée")
 
-    def live(self):
-        from .sources_ui import SourceDialog,open_live
-        dlg=SourceDialog(self,self.source_settings)
+    def wide_demo(self):
+        self.simulate(WIDE_CONFIG,WIDE)
+        self.notice.setText("Simulation 2 Méch/s · porteuse à +122 055,02 Hz · A et B réglables localement")
+
+    def live(self,name=None):
+        if self.pipe.recording:
+            raise ValueError("Clore la capture avant de changer de récepteur")
+        if self.radio and not self.pipe.done.is_set():
+            self.radio_inspect()
+            self.warn("SoapySDR actif · arrêtez la source avant une autre connexion")
+            return
+        from .sources_ui import SourceDialog
+        dlg=SourceDialog(self,dict(self.source_settings,name=name) if name else self.source_settings)
         if dlg.exec_():
-            d=dlg.values()
-            self.source_settings=d
-            self.rf=RF(None)
-            self.start(d["name"],lambda p:open_live(d,p.stop,p.report),
-                       Config(Law(),max(1,round(d["fs"]/2000))),live=True,realtime=False)
+            self.start_live(dlg.values())
+
+    def start_live(self,d):
+        from .radio import RadioLink
+        from .live import open_live
+        if self.pipe.recording:
+            self.warn("Clore la capture avant tout redémarrage")
+            return
+        if self.pipe.live and not self.pipe.done.is_set():
+            self.restart=d
+            self.halt()
+            return
+        self.source_settings=d
+        self.rf=station_rf(None,self.station_profile)
+        link=RadioLink() if d["name"]=="SoapySDR" else None
+        self.start(d["name"],lambda p:open_live(d,p.stop,p.report,radio=link),
+                   Config(Law(),max(1,round(d["fs"]/2000))),live=True,realtime=False,
+                   link=link,station=self.station_profile)
 
     def tracking(self):
         from .sources_ui import tracking_dialog
@@ -287,41 +412,68 @@ class Observatory(W.QMainWindow):
         W.QMessageBox.information(self,"Références de station",
             observing.clock_summary(self.pipe.last,source.get("reference_events",[])))
 
-    def conversions(self):
-        text,ok=W.QInputDialog.getText(self,"Conversions de la session","Liste JSON [OL Hz, signe], σ, correction déjà soustraite (Hz)",
-             text=json.dumps([self.rf.chain,self.rf.sigma,self.rf.upstream]))
-        if ok:
-            chain,sigma,up=json.loads(text)
-            self.rf=RF(self.pipe.last.center,tuple(chain),sigma,float(up))
-            self.pipe.rf=self.rf
-            self.configure(self.cfg)
+    def background(self,job,ready,check=True,*,finished=None):
+        from .research_ui import Task
+        generation=self.open_generation
+        task=Task(self,job)
+        self.jobs.append(task)
+        def finish():
+            self.jobs.remove(task)
+            if finished and not self.closing and generation==self.open_generation:
+                finished()
+            task.deleteLater()
+        def receive(value):
+            if not self.closing and (not check or self.open_generation==generation):
+                self.guard(lambda:ready(value))
+        task.result.connect(receive)
+        task.problem.connect(self.warn)
+        task.finished.connect(finish)
+        task.start()
+
+    def open_session(self,path,recover=False):
+        self.open_generation+=1
+        self.notice.setText("Vérification de la session…")
+        self.background(lambda:Reader(path,recover=recover),lambda r:self.replay(r,recover=recover))
 
     def open_file(self):
+        if self.pipe.recording:
+            raise ValueError("Clore la capture avant l’ouverture")
         name=W.QFileDialog.getOpenFileName(self,"Session ou fichier IQ",str(self.sessions),
             "Données IQ (session.json *.sigmf-meta *.sigmf-data *.wav *.raw *.iq *.bin)")[0]
         if not name:
             return
         path=Path(name)
         if path.name=="session.json":
-            return self.replay(path)
-        if path.suffix.startswith(".sigmf"):
-            from itertools import chain
-            # Une seule lecture de contrôle, y compris pour les grandes voies ATA.
-            blocks=formats.iter_sigmf(path)
-            f=next(blocks)
-            source=lambda _:chain((f,),blocks)
+            return self.open_session(path)
+        suffix=path.suffix.lower()
+        if suffix.startswith(".sigmf"):
+            stream=lambda:formats.iter_sigmf(path)
+        elif suffix==".wav":
+            stream=lambda:formats.iter_wav(path)
         else:
-            f=next(formats.iter_wav(path)) if path.suffix.lower()==".wav" else dialogs.raw(self,path)
-            if f is None:
+            load=dialogs.raw(self,path,defer=True)
+            if load is None:
                 return
-            source=(lambda _:formats.iter_wav(path)) if path.suffix.lower()==".wav" else (lambda _:[f])
-        self.rf=RF(f.center)
-        self.start("Fichier",source,Config(Law(),max(1,round(f.fs/2000))),realtime=False)
+            stream=lambda:iter((load(),))
+        def prepare():
+            blocks=stream()
+            return next(blocks),blocks
+        def launch(pair):
+            from itertools import chain
+            if self.pipe.recording:
+                raise ValueError("Capture en cours")
+            f,blocks=pair
+            self.rf=RF(f.center)
+            self.start("Fichier",lambda _:chain((f,),blocks),Config(Law(),max(1,round(f.fs/2000))),realtime=False)
+            self.notice.setText(path.name+" · IQ en lecture seule")
+        self.open_generation+=1
+        self.notice.setText("Ouverture et vérification des IQ…")
+        self.background(prepare,launch)
 
     def recover(self):
         path=W.QFileDialog.getExistingDirectory(self,"Dossier de session",str(self.sessions))
         if path:
-            self.replay(path,recover=True)
+            self.open_session(path,recover=True)
 
     def catalog(self):
         from .storage import Catalog
@@ -355,23 +507,32 @@ class Observatory(W.QMainWindow):
     def open_product(self):
         name=W.QFileDialog.getOpenFileName(self,"Produits IQ",str(self.sessions),"session.json")[0]
         if name:
-            choices=sorted({p["product"] for p in Reader(name).parts} & {"A","B","F"})
-            choice,ok=W.QInputDialog.getItem(self,"Voie IQ","A brute, F filtrée fixe, B corrigée",choices,0,False)
-            if ok:
-                self.replay(name,product=choice)
+            def choose(r):
+                choices=sorted({p["product"] for p in r.parts} & {"A","B","F"})
+                if not choices:
+                    raise ValueError("Session sans IQ")
+                choice,ok=W.QInputDialog.getItem(self,"Voie IQ","A brute, F filtrée fixe, B corrigée",choices,0,False)
+                if ok:
+                    self.replay(r,product=choice)
+            self.background(lambda:Reader(name),choose)
 
-    def replay(self,path,start=None,stop=None,cfg=None,recover=False,product=None):
-        r=Reader(path,recover=recover)
+    def replay(self,path,start=None,stop=None,cfg=None,recover=False,product=None,*,reference=None):
+        if self.pipe.recording:
+            raise ValueError("Clore la capture avant de rejouer")
+        r=path if isinstance(path,Reader) else Reader(path,recover=recover)
         products={p["product"] for p in r.parts}
         if product is None:
             product=next((k for k in ("A","B","F") if k in products),None)
         first=next(r.frames(product,start,stop),None)
         if first is None:
             raise ValueError("Aucune donnée dans cette sélection")
-        rf=r.context.get("rf") or {}
-        chain=rf.get('chain',[(x['lo_hz'],x['sign']) for x in rf.get('lo_chain',[])])
-        self.rf=RF(first.center,tuple(chain),rf.get('sigma',rf.get('spectrum_sign',1)),
-                   rf.get('upstream',rf.get('upstream_translation_hz',0)))
+        data=first.meta.get("segment_rf") or r.context.get("rf") or {}
+        profile=first.meta.get("station_profile") or r.context.get("station") or {}
+        if "stages" not in profile:
+            profile=legacy(data)
+        self.rf=station_rf(first.center,profile)
+        if reference:
+            self.rf,profile=reference
         if cfg is None:
             if "processing" in r.context:
                 cfg=Config.load(r.context["processing"])
@@ -385,9 +546,13 @@ class Observatory(W.QMainWindow):
                 if product in ("F","B"):
                     stride=f.meta['stride']
                     f=replace(f,first=f.first//stride,origin=f.origin//stride)
+                elif f.meta.get("segment_rf") and not reference:
+                    f=replace(f,meta=dict(f.meta,replay_chain=f.meta["segment_rf"],
+                                          replay_station=f.meta.get("station_profile",profile)))
                 yield f
-        self.saved_range=path,start,stop,cfg,recover,product
-        self.start("Relecture "+product,blocks,cfg,r)
+        self.saved_range=r,start,stop,cfg,recover,product
+        self.start("Relecture "+product,blocks,cfg,r,station=profile)
+        self.session_label.setText(r.path.name+"   /   IQ "+product)
         self.notice.setText(f"{r.path.name}  ·  {r.manifest['provenance']}  ·  {len(r.events)} événements  ·  {len(r.results())} mesures")
 
     def change_speed(self,*args):
@@ -406,7 +571,7 @@ class Observatory(W.QMainWindow):
         t,ok=W.QInputDialog.getDouble(self,"Relecture","Temps relatif (s)",0.,0.,1e10,4)
         if ok:
             f=self.pipe.last
-            self.replay(self.reader.path,(f.origin+round(t*f.fs))*f.meta.get("stride",1),cfg=self.cfg,product=self.saved_range[-1])
+            self.replay(self.reader,(f.origin+round(t*f.fs))*f.meta.get("stride",1),cfg=self.cfg,product=self.saved_range[-1])
 
     def last_record(self):
         if self.pipe.recording:
@@ -421,7 +586,7 @@ class Observatory(W.QMainWindow):
         if self.pipe.writer_state=="Finalisation":
             C.QTimer.singleShot(150,lambda:self.guard(self.last_record))
             return
-        self.replay(path)
+        self.open_session(path)
 
     def capture(self):
         p=self.pipe
@@ -450,40 +615,116 @@ class Observatory(W.QMainWindow):
         d=self.reader.context.get("source",{}) if self.reader else self.source_settings if self.pipe.live else {}
         return {"rf":asdict(self.rf),"provenance":self.reader.manifest['provenance'] if self.reader else self.mode.lower(),
                 "target":self.reader.context.get("target") if self.reader else d.get('target',{"name":self.mode}),
-                "source":d,"stage_b":"corrected","processing":asdict(self.cfg)}
+                "source":d,"station":self.station,"methods":self.modes.profile(),"stage_b":"corrected","processing":asdict(self.cfg)}
 
     def configure(self,cfg):
-        self.cfg=self.pipe.cfg=cfg
-        self.scope["B"].reset()
-        self.band_dirty=True
-        f=self.pipe.last
-        if f:
-            self.pipe.annotate(f.end,"processing",config=asdict(cfg),rf=asdict(self.rf))
-        if self.reader and self.pipe.done.is_set():
-            self.replay(self.reader.path,*self.saved_range[1:3],cfg=cfg,product=self.saved_range[-1])
-        self.notice.setText("Nouvelle analyse · cumul réinitialisé")
+        p=self.pipe
+        if self.cfg==cfg:
+            self.sync_fft()
+            return
+        a_changed=self.cfg.a!=cfg.a
+        b_changed=replace(self.cfg,a=cfg.a)!=cfg
+        if b_changed and self.reader and p.done.is_set():
+            old=list(p.previous.copy())
+            if p.product:
+                old.append(p.product)
+            ref=(self.rf,self.station) if p.conversion_revision else None
+            self.replay(self.reader,*self.saved_range[1:3],cfg=cfg,product=self.saved_range[-1],reference=ref)
+            self.pipe.previous.extend(old[-6:])
+            return
+        p.configure(cfg)
+        self.cfg=cfg
+        if self.reader:
+            self.saved_range=(*self.saved_range[:3],cfg,*self.saved_range[4:])
+        if a_changed:
+            self.scope["A"].reset()
+            if p.done.is_set():
+                self.regrid_a()
+        if b_changed:
+            self.scope["B"].reset()
+            self.band_dirty=True
+        self.sync_fft()
+        self.notice.setText("Nouvelle analyse · nouveau cumul B" if b_changed else "Résolution A modifiée · cumul B conservé")
+
+    def regrid_a(self):
+        from .dsp import Windows
+        from collections import deque
+        p,cfg,r=self.pipe,self.cfg,self.reader
+        bounds=self.saved_range if r else None
+        def compute():
+            grid=Windows(cfg.a)
+            rows=deque(maxlen=max(1,min(768,(32<<20)//(cfg.a.n*cfg.a.pad*16))))
+            if r:
+                blocks=r.frames(bounds[-1],*bounds[1:3],block=65536)
+            else:
+                with p.lock:
+                    blocks=list(p.history)
+            last=None
+            for f in blocks:
+                if last and (last.identity!=f.identity or last.end!=f.first):
+                    grid=Windows(cfg.a,gap=True)
+                rows.extend(("A",row,cfg) for row in grid.feed(f))
+                last=f
+            return rows
+        self.background(compute,self.draw)
 
     def settings(self):
         cfg=dialogs.processing(self,self.cfg,self.pipe.last,self.rf)
-        if cfg:
-            self.configure(cfg)
+        if cfg and cfg!=self.cfg:
+            if replace(self.cfg,a=cfg.a)==cfg:
+                self.configure(cfg)
+            else:
+                self.digital(cfg,force=True)
 
     def band(self,low,high):
         f=self.pipe.last
-        if f and high>low:
-            slope=self.cfg.law.slope
-            self.configure(replace(self.cfg,law=Law((low+high)/2-slope*f.t0,slope),
-                                   factor=max(1,min(10000,round(f.fs/(high-low))))))
+        if not (self.adjust.isChecked() and f and high>low):
+            return
+        q=self.epoch_q()
+        if q is None:
+            raise ValueError("Prédiction indisponible")
+        factor=round(f.fs/(high-low))
+        if not 1<=factor<=10000:
+            raise ValueError("Décimation hors limites")
+        law=displaced(self.cfg.law,(low+high)/2-q)
+        self.digital(replace(self.cfg,law=law,factor=factor),force=True)
 
     def show_mean(self):
+        p=self.pipe
+        product=p.product
         b=self.scope["B"]
-        if self.cum.isChecked() and self.pipe.latest and self.pipe.cumulative is not None:
-            b.cumulative(self.pipe.latest.hz,self.pipe.cumulative)
+        if product and product.row.acquisition.revision==p.revision:
+            gaps=p.timeline.stats["gap"]+p.counts["unknown_loss"]
+            b.cumulative(product.row.hz,product.power,product.info(gaps))
         else:
-            b.cumulative(None,None)
+            b.cumulative(None,None,{})
 
     def tick(self):
         p=self.pipe
+        self.guard(self.read_radio)
+        if self.restart and p.done.is_set():
+            d,self.restart=self.restart,None
+            self.guard(lambda:self.start_live(d))
+            return
+        f=p.last
+        if f:
+            if self.sim_pending is not None and f.center==self.sim_pending:
+                self.sim_pending=None
+                self.notice.setText("Centre simulé appliqué · FI "+fmt(f.center,6)+" Hz")
+            if p.cfg!=self.cfg:
+                self.cfg=p.cfg
+                self.band_dirty=True
+            if self.reader and not p.conversion_revision and f.meta.get("replay_chain"):
+                self.station=f.meta["replay_station"]
+                self.rf=station_rf(f.center,self.station)
+            elif self.rf.center!=f.center:
+                self.rf=replace(self.rf,center=f.center)
+            key=(f.fs,self.cfg.factor,self.cfg.a,self.cfg.b)
+            if self.fft_key!=key:
+                self.sync_fft()
+                self.fft_key=key
+            for k,scope in self.scope.items():
+                scope.fft_progress(p.remaining[k] if scope.last is None else None)
         entries=p.drain()
         if entries:
             self.batch.emit(entries)
@@ -491,23 +732,29 @@ class Observatory(W.QMainWindow):
             self.guard(lambda:self.replay(*self.saved_range))
             return
         self.draws+=1
+        self.guard(self.identify)
         if self.draws%4==1:
             self.guard(self.status)
 
     def draw(self,entries):
+        p=self.pipe
         for k,r,cfg in entries:
-            if cfg!=self.cfg:
+            if k=="A" and cfg.a!=self.cfg.a:
                 continue
+            if k=="B" and (replace(cfg,a=self.cfg.a)!=self.cfg or
+                            r.acquisition and r.acquisition.revision!=p.revision):
+                continue
+            law=r.acquisition.law if r.acquisition else cfg.law
             if k=="A":
                 t=(r.t0+r.t1)/2
-                law=self.pipe.current_law
                 q=float(law.evaluate(t)[0]) if law and law.valid(t) else None
                 self.scope[k].predict(q,0.)
-                if q is not None and self.band_dirty:
-                    half=self.pipe.last.fs/(2*cfg.factor)
-                    self.scope[k].set_band(q-half,q+half)
-                    self.band_dirty=False
-            self.scope[k].push(r,self.rf,self.pipe.current_law or cfg.law)
+            self.scope[k].push(r,r.acquisition.rf if r.acquisition else self.rf,law)
+        q=self.epoch_q()
+        if q is not None and (not self.adjust.isChecked() or self.band_dirty):
+            half=p.last.fs/(2*self.cfg.factor)
+            self.scope["A"].set_band(q-half,q+half)
+            self.band_dirty=False
         self.show_mean()
 
     def status(self):
@@ -527,8 +774,10 @@ class Observatory(W.QMainWindow):
         if p.quality.get("iq_alert"):
             alarm+=" · vérifier I/Q"
         if p.live and f:
-            from .sources_ui import pointing_summary
+            from .live import pointing_summary
             self.info.setToolTip(pointing_summary(f))
+        else:
+            self.info.setToolTip("")
         now=time.monotonic()
         old=getattr(p,"disk_meter",(p.started,0))
         p.disk_meter=(now,p.counts['bytes'])
@@ -536,122 +785,251 @@ class Observatory(W.QMainWindow):
         self.health.setToolTip(f"DC {p.quality.get('dc_abs',0):.4g} · rapport I/Q {p.quality.get('ratio_iq')} · saturations {p.counts['disk_full']} / {p.counts['dsp_full']}")
         self.health.setText(f"{alarm}   CPU {self.process.cpu_percent():.0f} %    ·    RAM {self.process.memory_info().rss/2**20:.0f} Mio    ·    Files DSP {p.work.qsize()} / disque {p.disk.qsize()}    ·    Retard {p.lag*1000:.0f} ms    ·    Pertes {stats['missing']} + {p.counts['A_lost']} / DSP {p.counts['DSP_lost']}    ·    Doublons {stats['duplicate_samples']}    ·    Écrêtages {p.quality.get('clipped',0)}    ·    {rate/1e6:.2f} Mo/s · {p.counts['bytes']/1e6:.2f} Mo écrits    ·    {shutil.disk_usage(self.home).free/1e9:.1f} Go libres")
 
+        self.stop_btn.setText("Démarrer" if p.done.is_set() else "Arrêter")
+        self.rec.setEnabled(bool(p.recording or (f and not p.done.is_set())))
+        self.rec.setText("■  Clore la capture" if p.recording else "●  Enregistrer")
+        self.badge.setText(("○  " if p.done.is_set() else "●  ")+self.mode)
+        available=p.contiguous()
+        duration=(available[1]-available[0])/f.fs if f and available else 0
+        self.margin="—"
+        if f:
+            from .aim import tuning
+            try:
+                result=tuning(f,self.rf,self.cfg,law=p.current_law)
+                self.margin=metric(result["margin_hz"])
+                if result["margin_hz"]<0:
+                    alarm=alarm or "Hors bande prévue"
+            except ValueError:
+                pass
+        if p.counts["unknown_loss"]:
+            alarm=alarm or f"Ruptures IQ · {p.counts['unknown_loss']} de durée inconnue"
+        lost=stats["missing"]+p.counts["A_lost"]+p.counts["DSP_lost"]
+        if lost:
+            alarm=alarm or f"Pertes · {lost} éch."
+        elapsed=fmt(f.t0,1)+" s" if f else "—"
+        kind="IQ "+self.saved_range[-1]+" · session" if self.reader else "Tampon A  "+fmt(duration,2)+" s"
+        text=[f"t   {elapsed}   /   B utile  {fmt(p.useful,2)} s",kind,
+              "⚠  "+alarm if alarm else "Marge  "+self.margin+"   ·   "+p.state,
+              "●  "+p.writer_state+"  "+fmt(p.counts["bytes"]/1e6,1)+" Mo" if p.recording else
+              ("Capture inactive" if p.writer_state=="Inactif" else "Capture  ·  "+p.writer_state)]
+        for i,(w,s) in enumerate(zip(self.indicators,text)):
+            w.setText(w.fontMetrics().elidedText(s,C.Qt.ElideRight,max(36,w.width())))
+            w.setToolTip(s+"\n"+self.info.text()+"\n"+self.health.text())
+            color="#ffbd75" if alarm and i==2 else "#78e5be" if i==2 or i==3 and p.recording else "#b8cfe1"
+            if w.property("color")!=color:
+                w.setProperty("color",color)
+                w.setStyleSheet("color:"+color)
+        self.update_export()
+        if self.clock_panel and self.clock_panel.isVisible():
+            continuity=(f"Lacunes IQ datées  {stats['gap']}  ·  IQ manquants  {stats['missing']}\n"
+                        f"Ruptures de durée inconnue  {p.counts['unknown_loss']}  ·  FFT non affichées  {p.counts['coalesced']}\n"
+                        f"IQ non traités  {p.counts['DSP_lost']}  ·  IQ A non écrits  {p.counts['A_lost']}")
+            self.counters.setPlainText("\n\n".join(filter(None,(continuity,self.info.text(),self.info.toolTip(),
+                                            self.health.text(),self.health.toolTip()))))
+            self.analyse_iq.setVisible(bool(f and self.mode not in ("Relecture B","Relecture F")))
+            self.shift_iq.setVisible(self.mode=="SoapySDR")
+            self.shift_iq.setEnabled(self.panels["A"].avoid.isEnabled())
+            self.event_log.setPlainText("\n".join(str(s) for s in list(p.log.copy())[-8:]))
+
+    def health_panel(self):
+        if self.clock_panel is None:
+            self.clock_panel=W.QWidget(objectName="healthPanel")
+            layout=W.QVBoxLayout(self.clock_panel)
+            layout.setContentsMargins(6,6,6,6)
+            self.counters=W.QPlainTextEdit(objectName="rxCounters",readOnly=True)
+            layout.addWidget(self.counters,4)
+            self.analyse_iq=W.QPushButton("Analyser le tampon IQ A",objectName="inspectRawIQ")
+            self.analyse_iq.clicked.connect(lambda:self.guard(self.inspect_iq))
+            self.shift_iq=W.QPushButton("Décaler A de 10 kHz et garder B en RF…",objectName="shiftReceiver")
+            self.shift_iq.clicked.connect(lambda:self.guard(self.offset_center))
+            row=W.QHBoxLayout()
+            row.addWidget(self.analyse_iq)
+            row.addWidget(self.shift_iq)
+            layout.addLayout(row)
+            self.diagnostic=W.QPlainTextEdit(objectName="iqDiagnostic",readOnly=True)
+            self.diagnostic.setPlaceholderText("Contrôle ponctuel de A avant correction et décimation. "
+                "Mesure du niveau par milliseconde et du creux au centre du récepteur. Aucun réglage modifié.")
+            self.diagnostic.setMinimumHeight(155)
+            layout.addWidget(self.diagnostic,4)
+            layout.addWidget(W.QLabel("Derniers événements"))
+            self.event_log=W.QPlainTextEdit(objectName="rxEvents",readOnly=True)
+            layout.addWidget(self.event_log,1)
+        self.inspect_widget("Santé du flux et diagnostics",self.clock_panel,"A")
+        self.guard(self.status)
+
+    def inspect_iq(self):
+        from .mode_analysis import freeze
+        from .flow import inspect_iq
+        p=self.pipe
+        span=p.contiguous()
+        if not span or not p.last or self.mode in ("Relecture F","Relecture B"):
+            raise ValueError("Aucun tampon A disponible")
+        start,end,segment=span
+        start=max(start,end-4_000_000,end-round(2*p.last.fs))
+        request=freeze(p,None,(start,end,segment))
+        frame=request.frame
+        label=(f"A · {self.mode} · centre {fmt(frame.center,4)} Hz · "
+               f"t {fmt(frame.t0,4)} à {fmt((end-frame.origin)/frame.fs,4)} s")
+        self.diagnostic.setPlainText(label+"\nAnalyse en cours…")
+        self.analyse_iq.setEnabled(False)
+        def run():
+            try:
+                return inspect_iq(request.read())
+            except ValueError as exc:
+                return str(exc)
+        def show(text):
+            self.diagnostic.setPlainText(label+"\n"+text)
+        self.background(run,show,finished=lambda:self.analyse_iq.setEnabled(True))
+
     def closeEvent(self,event):
-        if any(job.isRunning() for job in self.jobs):
-            self.notice.setText("Publication du calcul en cours · fermeture à la fin")
-            C.QTimer.singleShot(500,self.close)
+        self.restart=None
+        self.debounce.stop()
+        self.timer.stop()
+        self.pipe.stop.set()
+        if not self.closing:
+            self.closing=True
+            try:
+                if not self.atelier:
+                    self.save_profiles()
+            except Exception as exc:
+                self.notice.setText(str(exc))
+        if any(job.isRunning() for job in self.jobs) or not self.pipe.done.is_set():
+            self.notice.setText("Finalisation des opérations en cours…")
+            self.setEnabled(False)
+            C.QTimer.singleShot(40,self.close)
             event.ignore()
             return
-        self.timer.stop()
-        try:
-            self.pipe.close()
-            if not self.atelier:
-                self.save_profiles()
-        except Exception as exc:
-            self.notice.setText(str(exc))
-            if not self.pipe.done.is_set():
-                self.timer.start()
-                event.ignore()
-                return
+        self.modes.timer.stop()
         for w in self.windows:
             w.close()
         event.accept()
 
+    def tune_signal(self,key,x,line):
+        """Centrer B sur le signal à son époque, sans toucher à la FI ni à la grille."""
+        if self.panels["B"].lock.isChecked():
+            raise ValueError("Cadran B verrouillé")
+        if self.mode in ("Relecture F","Relecture B") or self.pipe.last is None:
+            raise ValueError("IQ A absents")
+        if self.gesture or self.waiting or self.sim_pending is not None or self.change:
+            raise ValueError("Modification en attente · validez ou annulez avant l’accord de B")
+        if line.rf!=self.rf or self.pipe.last.center!=self.rf.center:
+            raise ValueError("L’accord de A a changé · choisissez une ligne du nouvel accord")
+        law=self.cfg.law
+        if law.source==CONTINUOUS:
+            # Le suivi en direct ne conserve pas forcément la table de cette ligne.
+            if not line.law or (line.law.source,line.law.target)!=(law.source,law.target):
+                raise ValueError("Suivi différent de celui de la ligne")
+            law=replace(line.law,bias=law.bias)
+        if not law.valid(line.mid) or self.epoch_q() is None:
+            raise ValueError("Prédiction indisponible à cette date")
+        # A donne un décalage IQ. B donne un résidu autour du centre alors affiché.
+        center=float(law.evaluate(line.mid)[0])
+        delta=x-center if key=="A" else x+(line.q-center)
+        self.digital(replace(self.cfg,law=displaced(self.cfg.law,delta)))
+        self.identify()
+
     def select(self,k,f0,f1,t0,t1):
+        if not self.pipe.last or t1<=t0:
+            return
         left=self.scope[k].line_at(t0+1e-8)
         right=self.scope[k].line_at(t1-1e-8)
-        if not left or not right or left.segment!=right.segment:
+        shown=self.scope[k].shown
+        indices=[i for i,line in enumerate(shown) if line is left or line is right]
+        if (not left or not right or left.segment!=right.segment or left.rf!=right.rf or not indices
+                or None in shown[min(indices):max(indices)+1]):
             self.notice.setText("Sélection hors segment")
             return
-        f=self.pipe.last
         mid=(t0+t1)/2
-        law=getattr(left,'law',None) or self.pipe.current_law
-        q=0.
-        if k=="B":
-            if law and law.valid(mid):
-                q=float(law.evaluate(mid)[0])
-            else:
-                q=(left.q+right.q)/2
-        a=(f0+f1)/2+q
-        sky=(getattr(left,'rf',None) or self.rf).sky(a)
+        law=left.law
+        q=float(law.evaluate(mid)[0]) if law and law.valid(mid) else (
+            (left.q+right.q)/2 if k=="B" else left.expected)
+        a=(f0+f1)/2+(q if k=="B" else 0.)
+        sky=(left.rf or self.rf).sky(a)
         start=left.start-left.radius
-        stop=right.stop+right.radius-(self.cfg.factor-1 if k=="B" else 0)
+        stride=round(self.pipe.last.fs/self.scope[k].displayed_fft[0]) if k=="B" else 1
+        stop=right.stop+right.radius-stride+1
+        slope=(f1-f0)/(t1-t0)
+        if k=="B" and law and law.valid(t0) and law.valid(t1):
+            slope+=float(law.evaluate(t1)[0]-law.evaluate(t0)[0])/(t1-t0)
+        residual=a-q if q is not None else None
         self.pick=dict(start=start,stop=stop,segment=left.segment,view=k,a_hz=a,sky_hz=sky,
-                       t0=t0,t1=t1,slope=(f1-f0)/(t1-t0)+(self.cfg.law.slope if k=="B" else 0.))
+                       b_hz=residual,t0=t0,t1=t1,slope=slope,rf=asdict(left.rf or self.rf))
         if k=="B":
             self.scope["A"].mark(a,mid)
-        else:
-            self.band(a-f.fs/self.cfg.factor/2,a+f.fs/self.cfg.factor/2)
-        rf="RF inconnue" if sky is None else f"RF {sky:.2f} Hz"
-        self.notice.setText(f"{mid:.3f} s   ·   A {a:+.2f} Hz   ·   {rf}   ·   IQ [{start}, {stop}[")
-        self.notice.setToolTip(self.scope[k].measure(f0,f1) if self.scope[k].last else "")
+        elif residual is not None:
+            self.scope["B"].mark(residual,mid)
+        rf="RF inconnue" if sky is None else f"RF {fmt(sky,3)} Hz"
+        self.notice.setText(f"{fmt(mid,4)} s   ·   A {fmt(a,3,True)} Hz   ·   B {fmt(residual,3,True)} Hz   ·   {rf}")
+        detail=self.scope[k].measure(f0,f1) if self.scope[k].last else ""
+        self.notice.setToolTip(f"IQ A [{start}, {stop}[ · {left.segment}\n"+detail)
 
-    def selection(self):
+    def selected_iq(self):
+        """Fixer la sélection avant toute lecture différée ou boîte de dialogue."""
+        from .mode_analysis import freeze
         if not self.pick:
             raise ValueError("Sélectionnez un intervalle dans le waterfall")
-        a,b=self.pick['start'],self.pick['stop']
-        segment=self.pick['segment']
-        if self.reader:
-            if self.mode in ("Relecture F","Relecture B"):
-                raise ValueError("IQ A non enregistrés")
-            ok,reason=self.reader.availability(a,b,segment=segment)
-            if not ok:
-                raise ValueError(reason)
-            data=self.reader.extract(a,b,segment=segment)
-            f=next(self.reader.frames(start=a,stop=b,segment=segment))
-        else:
-            try:
-                data=self.pipe.extract(a,b,segment)
-                f=self.pipe.last
-            except ValueError:
-                if not self.pipe.path or self.pipe.writer_state!="Clos":
-                    raise
-                reader=Reader(self.pipe.path)
-                data=reader.extract(a,b,segment=segment)
-                f=next(reader.frames(start=a,stop=b,segment=segment))
-        return replace(f,first=a,iq=data,segment=segment)
+        if self.mode in ("Relecture F","Relecture B"):
+            raise ValueError("IQ A non enregistrés")
+        start,stop,segment=(self.pick[k] for k in ("start","stop","segment"))
+        span=start,stop,segment
+        pipe=self.pipe
+        try:
+            return freeze(pipe,self.reader,span).read
+        except ValueError:
+            if self.reader or not pipe.path or pipe.writer_state!="Clos":
+                raise
+            path=pipe.path
+            return lambda:freeze(pipe,Reader(path),span).read()
+
+    def selection(self):
+        return self.selected_iq()()
 
     def fit_law(self):
         if not self.pick:
             raise ValueError("Dessinez une trajectoire")
         slope=self.pick["slope"]
-        self.configure(replace(self.cfg,law=Law(self.pick["a_hz"]-slope*(self.pick["t0"]+self.pick["t1"])/2,slope)))
+        self.digital(replace(self.cfg,law=Law(self.pick["a_hz"]-slope*(self.pick["t0"]+self.pick["t1"])/2,slope)),force=True)
 
     def replay_pick(self):
         if not self.pick:
             if self.reader:
                 return self.replay(*self.saved_range)
             raise ValueError("Choisissez une zone dans le waterfall")
-        f=self.selection()
-        if self.reader:
-            path=self.reader.path
-        else:
-            path=self.sessions/("extrait-"+uuid4().hex[:12])
-            with Writer(path,self.context()) as w:
+        load=self.selected_iq()
+        reader,cfg,context=self.reader,self.cfg,self.context()
+        path=self.sessions/("extrait-"+uuid4().hex[:12])
+        def prepare():
+            f=load()
+            if reader:
+                return reader,f.first,f.end
+            with Writer(path,context) as w:
                 w.write(f)
-        self.replay(path,f.first,f.end,self.cfg)
+            return Reader(path),f.first,f.end
+        self.background(prepare,lambda span:self.replay(*span,cfg=cfg))
 
     def wav(self):
-        f=self.selection()
+        load=self.selected_iq()
         kind,ok=W.QInputDialog.getItem(self,"Format WAV IQ","Stéréo float32",["HDSDR","SDR++"],0,False)
         if ok:
             name=W.QFileDialog.getSaveFileName(self,"Exporter WAV IQ",str(self.sessions/"extrait.wav"))[0]
             if name:
-                self.notice.setText(str(formats.write_wav(name,f,kind,"cf32_le")[0]))
+                self.background(lambda:formats.write_wav(name,load(),kind,"cf32_le")[0],
+                                lambda path:self.notice.setText(str(path)),check=False)
 
     def sigmf(self):
-        f=self.selection()
+        load=self.selected_iq()
         name=W.QFileDialog.getSaveFileName(self,"Exporter SigMF",str(self.sessions/"extrait.sigmf-meta"))[0]
         if name:
-            self.notice.setText(str(formats.write_sigmf(name,f)))
+            self.background(lambda:formats.write_sigmf(name,load()),lambda path:self.notice.setText(str(path)),check=False)
 
     def note(self):
         text,ok=W.QInputDialog.getText(self,"Journal · annotation","Observation ou marqueur ON / OFF")
         if ok and text:
             sample=self.pick["start"] if self.pick else self.pipe.last.first
-            self.pipe.annotate(sample,"annotation",text=text)
+            self.pipe.annotate(sample,"annotation",text=text,selection=self.pick,rf=asdict(self.rf))
             with (self.local/"annotations.jsonl").open("a",encoding="utf-8") as file:
                 file.write(json.dumps(dict(sample=str(sample),note=text,source=self.mode,
+                         selection=self.pick,rf=asdict(self.rf),
                          session=self.reader.session if self.reader else self.pipe.last.session,
                          host=datetime.now().astimezone().isoformat()),ensure_ascii=False)+"\n")
             self.notice.setText(text)
@@ -680,36 +1058,112 @@ class Observatory(W.QMainWindow):
         self.grab().save(str(name))
         self.notice.setText(str(name))
 
-    def export(self):
-        row=self.scope["B"].last
-        if row is None:
-            raise ValueError("Aucune FFT B disponible")
+    def update_export(self):
+        title={"cumulative":"le cumul","last":"la FFT","visual":"le PNG","science":"le résultat"}
+        self.export_button.setText("Exporter "+title.get(self.product_kind(),""))
+
+    def product_kind(self):
+        return "science" if self.modes.result_visible() else self.scope["B"].displayed_product
+
+    def displayed_record(self,kind):
         if self.mode in ("Relecture F","Relecture B"):
-            raise ValueError("Export lié aux IQ A indisponible sur B seule")
-        start,stop=row.start-row.radius,row.stop+row.radius-self.cfg.factor+1
-        span=dict(source_start=str(start),source_end_exclusive=str(stop))
-        if self.reader and not self.reader.incomplete and self.sessions in self.reader.path.parents:
-            r=self.reader
-        else:
-            path=self.sessions/("mesure-"+uuid4().hex[:12])
-            if self.reader:
-                x=self.reader.extract(start,stop,segment=row.segment)
-                f=next(self.reader.frames(start=start,stop=stop,segment=row.segment))
-            else:
-                x=self.pipe.extract(start,stop,row.segment)
-                f=self.pipe.last
-            with Writer(path,self.context()) as w:
-                w.write(replace(f,first=start,iq=x,segment=row.segment))
-            r=Reader(path)
-        peak=int(np.argmax(row.psd))
-        b=float(row.hz[peak])
-        result=dict(qualification="FFT B intervalle, maximum descriptif",uncertainty=None,
-                center_hz_effective=self.rf.center,sky_hz=self.rf.sky(b,row.q),f_A_hz=b+row.q,f_B_hz=b,
-                enbw_hz=row.enbw,bin_spacing_hz=float(row.hz[1]-row.hz[0]),start_s=row.t0,end_s=row.t1,
-                used_s=row.t1-row.t0,power_FS=float(row.psd.sum()*(row.hz[1]-row.hz[0])),
-                target=r.context.get("target"),time_domain="relative",segment_id=row.segment)
-        analysis=r.save_analysis(dict(**self.context(),used=[span],mask=[],weights=[1],excluded=[]),
-                    result,dict(hz=row.hz,psd_FS_Hz=row.psd))
-        self.grab().save(str(r.path/(analysis+".png")))
-        self.notice.setText(f"FFT B, CSV, JSON, NPZ et PNG · {r.path.name} / {analysis[:8]}")
-        return r.path
+            raise ValueError("IQ A absents · seule la capture PNG de cette vue est disponible")
+        view=self.scope["B"]
+        if kind=="last":
+            return Product.last(view.last)
+        current=view.displayed_cumulative
+        if kind=="cumulative" and current and "record" in current[2]:
+            return current[2]["record"]
+        raise ValueError("Aucun cumul B disponible dans cette vue")
+
+    def export(self,kind=None,*,defer=False,record=None):
+        kind=kind or self.product_kind()
+        historical=record is not None
+        if record is None:
+            if kind=="science":
+                return self.modes.export_result()
+            if kind=="visual":
+                return self.screenshot()
+            record=self.displayed_record(kind)
+        inputs=(record,self.reader,self.pipe,self.sessions,self.context())
+        image=None if historical else self.grab()
+        def complete(value):
+            path,analysis=value
+            if image is not None and not image.save(str(path/(analysis+".png"))):
+                raise OSError("Résultat enregistré, écriture PNG impossible")
+            name="Cumul B" if record.kind=="cumulative" else "Dernière FFT B"
+            files="CSV, JSON et NPZ" if historical else "CSV, JSON, NPZ et PNG"
+            self.notice.setText(f"{name} · {record.count} FFT · {files} · {path.name} / {analysis[:8]}")
+            return path
+        if defer:
+            return self.background(lambda:save_product(*inputs),complete,check=False)
+        return complete(save_product(*inputs))
+
+    def export_async(self,kind=None):
+        return self.export(kind,defer=True)
+
+    def export_choices(self):
+        menu=self.export_menu
+        menu.clear()
+        for kind,name in [("last","Dernière FFT B"),("cumulative","Cumul scientifique B")]:
+            action=self.action(menu,name,lambda k=kind:self.export_async(k))
+            try:
+                self.displayed_record(kind)
+            except ValueError as exc:
+                action.setEnabled(False)
+                action.setToolTip(str(exc))
+        if self.modes.has_result():
+            self.action(menu,"Résultat de la méthode",self.modes.export_result)
+        self.action(menu,"Capture de la fenêtre · PNG",self.screenshot)
+        menu.addSeparator()
+        self.action(menu,"Sélection IQ A · WAV…",self.wav)
+        self.action(menu,"Sélection IQ A · SigMF…",self.sigmf)
+        self.action(menu,"Cumuls précédents…",self.history_products)
+
+    def history_products(self):
+        records=list(reversed(self.pipe.previous.copy()))
+        if not records:
+            raise ValueError("Aucun cumul précédent dans cette observation")
+        panel=W.QWidget()
+        box=W.QVBoxLayout(panel)
+        pipe,reader=self.pipe,self.reader
+        def use(record,replay):
+            if pipe is not self.pipe:
+                raise ValueError("Observation terminée · ouvrez l’historique de la session voulue")
+            if not replay:
+                return self.export(record=record,defer=True)
+            if pipe.live or pipe.recording or self.mode in ("Relecture F","Relecture B"):
+                raise ValueError("Terminez la réception ou ouvrez la session A avant de rejouer")
+            acq=record.row.acquisition
+            first,end=record.span
+            segment=record.row.segment
+            context=dict(self.context(),processing=asdict(acq.cfg),rf=asdict(acq.rf),station=acq.station)
+            path=self.sessions/("extrait-"+uuid4().hex[:12])
+            def prepare():
+                data=reader
+                if data is None and pipe.path and pipe.writer_state=="Clos":
+                    data=Reader(pipe.path)
+                if data and data.availability(first,end,segment=segment)[0]:
+                    return data
+                frame=pipe.extract_frame(first,end,segment)
+                with Writer(path,context) as wr:
+                    wr.write(frame)
+                return Reader(path)
+            def ready(data):
+                self.replay(data,first,end,cfg=acq.cfg,reference=(acq.rf,acq.station))
+                dock.close()
+            self.background(prepare,ready)
+        for record in records:
+            params=record.parameters()
+            label=f"{record.row.segment} · {record.count} FFT · {fmt(record.useful,4)} s · RBW {metric(params['rbw_hz'])}"
+            row=W.QHBoxLayout()
+            row.addWidget(W.QLabel(label),1)
+            for name,replay in (("Rejouer",True),("Exporter",False)):
+                button=W.QPushButton(name)
+                button.clicked.connect(lambda _,r=record,run=replay:self.guard(lambda:use(r,run)))
+                row.addWidget(button)
+            box.addLayout(row)
+        box.addStretch()
+        dock=self.inspect_widget("Cumuls B · actions liées aux IQ disponibles",panel)
+        dock.setAttribute(C.Qt.WA_DeleteOnClose)
+        dock.destroyed.connect(lambda:self.inspectors.pop(panel,None))

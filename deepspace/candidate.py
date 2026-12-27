@@ -104,9 +104,9 @@ def examine(f, cfg, rf, slopes, span_hz, *, weights=None, chunk_s=60., excluded=
     baseline=float(law.evaluate(part.t0)[0])
     fixed=Law(baseline)
     if law.table:
-        wrong=Law(table=tuple((t,2*baseline-q) for t,q in law.table))
+        wrong=Law(table=tuple((t,2*baseline-q-law.bias) for t,q in law.table))
     elif law.slope:
-        wrong=Law(2*baseline-law.q,-law.slope)
+        wrong=Law(2*baseline-law.q-law.bias,-law.slope)
     else:
         # Distinguish a flat prediction from its null control by a two-bin sweep.
         drift=np.copysign(2*b.fs/cfg.b.n/(part.count/part.fs),-baseline)

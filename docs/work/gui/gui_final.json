@@ -1,0 +1,443 @@
+{
+  "repository": ".",
+  "gui_sha256": "5d1ac2d4dab667b83aaa21fc0ca6ada53393adc3ac3071ff7abc9ce76ada9a3f",
+  "environment": {
+    "python": "3.12.8",
+    "qt": "5.15.2",
+    "numpy": "2.1.3",
+    "platform": "offscreen",
+    "window": [
+      1390,
+      840
+    ],
+    "visible": {
+      "A": true,
+      "B": true
+    }
+  },
+  "source": {
+    "fs": 2000000,
+    "duration_s": 30,
+    "seed": 20261226,
+    "block": 65536,
+    "format": "CS16",
+    "sha256": "bc0124683526a854aeb6b6f39590c8c8276a65610f47b53da60d9fa7938e4f00",
+    "recording": false
+  },
+  "processing": {
+    "law": {
+      "q": 3120.0,
+      "slope": 2.0,
+      "table": [],
+      "valid_until": null,
+      "source": "manual",
+      "target": null,
+      "phase0": 0.0,
+      "bias": 0.0
+    },
+    "factor": 1000,
+    "a": {
+      "n": 65536,
+      "window": "hann",
+      "pad": 1,
+      "overlap": 0
+    },
+    "b": {
+      "n": 4000,
+      "window": "hann",
+      "pad": 1,
+      "overlap": 0
+    },
+    "dc": false,
+    "balance": false
+  },
+  "display": {
+    "A": {
+      "version": 1,
+      "trace": "Moyenne visuelle",
+      "show_cumulative": false,
+      "color": "#39d5e4",
+      "width": 1,
+      "decay": 6.0,
+      "grid": true,
+      "fill": false,
+      "db_div": 10,
+      "base": -90.0,
+      "threshold": -25.0,
+      "show_threshold": false,
+      "auto_scale": true,
+      "palette": "Océan",
+      "ticks": [],
+      "auto_levels": true,
+      "floor": -85.0,
+      "ceiling": -35.0,
+      "contrast": 1.0,
+      "seconds": 0.0,
+      "history": 90,
+      "line_ffts": 0,
+      "aggregation": "Moyenne",
+      "rf_axis": false,
+      "utc_axis": false,
+      "clock_visible": true,
+      "clock_mode": "local"
+    },
+    "B": {
+      "version": 1,
+      "trace": "Instantané",
+      "show_cumulative": true,
+      "color": "#74e5b9",
+      "width": 1,
+      "decay": 6.0,
+      "grid": true,
+      "fill": false,
+      "db_div": 10,
+      "base": -90.0,
+      "threshold": -25.0,
+      "show_threshold": false,
+      "auto_scale": true,
+      "palette": "Océan",
+      "ticks": [],
+      "auto_levels": true,
+      "floor": -85.0,
+      "ceiling": -35.0,
+      "contrast": 1.0,
+      "seconds": 0.0,
+      "history": 90,
+      "line_ffts": 0,
+      "aggregation": "Moyenne",
+      "rf_axis": false,
+      "utc_axis": false,
+      "clock_visible": true,
+      "clock_mode": "local"
+    }
+  },
+  "accepted_iq": 60000000,
+  "missing_iq": 0,
+  "lost_iq": {},
+  "counters": {},
+  "wall_s": 30.021550599951297,
+  "source_finished_s": 29.992700999835506,
+  "accepted_per_s": 2000486.7184295629,
+  "cpu_one_core_percent": 50.900935143652404,
+  "peaks": {
+    "rss": 236486656,
+    "iq_queue_bytes": 524288,
+    "work": 1,
+    "disk": 0,
+    "render_bytes": 2129152
+  },
+  "lag_ms": {
+    "count": 1465,
+    "median": 0.0,
+    "p95": 16.00000006146729,
+    "maximum": 16.00000006146729
+  },
+  "resource_samples": 1465,
+  "probe_period_s": 0.02,
+  "ticks": {
+    "count": 299,
+    "per_s": 9.966666666666667,
+    "between_first_last_hz": 10.00251771423534,
+    "intervals_ms": {
+      "count": 298,
+      "median": 99.93969998322427,
+      "p95": 103.05528001626953,
+      "maximum": 104.96499994769692
+    }
+  },
+  "batches": {
+    "count": 299,
+    "per_s": 9.966666666666667,
+    "between_first_last_hz": 10.000719279951385,
+    "intervals_ms": {
+      "count": 298,
+      "median": 99.95800000615418,
+      "p95": 102.99588009947911,
+      "maximum": 104.97469990514219
+    }
+  },
+  "paint": {
+    "A": {
+      "count": 665,
+      "per_s": 22.166666666666668,
+      "between_first_last_hz": 22.199840948889847,
+      "intervals_ms": {
+        "count": 664,
+        "median": 10.78234997112304,
+        "p95": 91.16770491236821,
+        "maximum": 112.18920000828803
+      }
+    },
+    "B": {
+      "count": 319,
+      "per_s": 10.633333333333333,
+      "between_first_last_hz": 10.630536464021434,
+      "intervals_ms": {
+        "count": 318,
+        "median": 99.57624995149672,
+        "p95": 103.1787950429134,
+        "maximum": 2110.696899937466
+      }
+    }
+  },
+  "fresh_paint": {
+    "A": {
+      "count": 299,
+      "per_s": 9.966666666666667,
+      "between_first_last_hz": 10.000693001067932,
+      "intervals_ms": {
+        "count": 298,
+        "median": 99.93965004105121,
+        "p95": 103.05369504494593,
+        "maximum": 105.26160011067986
+      }
+    },
+    "B": {
+      "count": 14,
+      "per_s": 0.4666666666666667,
+      "between_first_last_hz": 0.5000032307923198,
+      "intervals_ms": {
+        "count": 13,
+        "median": 2000.0097998417914,
+        "p95": 2003.561899997294,
+        "maximum": 2005.2970999386162
+      }
+    }
+  },
+  "last_rendered_iq": {
+    "A": 59965440,
+    "B": 56034990
+  },
+  "commands": [
+    {
+      "index": 0,
+      "posted_s": 0.5134580999147147,
+      "qt_dispatch_ms": 4.3264999985694885,
+      "palette": "Aurore",
+      "latency_ms": 9.619999909773469
+    },
+    {
+      "index": 1,
+      "posted_s": 1.5015087998472154,
+      "qt_dispatch_ms": 0.10320008732378483,
+      "palette": "Océan",
+      "latency_ms": 8.760000113397837
+    },
+    {
+      "index": 2,
+      "posted_s": 2.500665299827233,
+      "qt_dispatch_ms": 0.043800100684165955,
+      "palette": "Aurore",
+      "latency_ms": 6.373300217092037
+    },
+    {
+      "index": 3,
+      "posted_s": 3.5016057998873293,
+      "qt_dispatch_ms": 0.05310005508363247,
+      "palette": "Océan",
+      "latency_ms": 9.63370013050735
+    },
+    {
+      "index": 4,
+      "posted_s": 4.501211500028148,
+      "qt_dispatch_ms": 0.06480002775788307,
+      "palette": "Aurore",
+      "latency_ms": 6.944200024008751
+    },
+    {
+      "index": 5,
+      "posted_s": 5.501217599958181,
+      "qt_dispatch_ms": 0.06059999577701092,
+      "palette": "Océan",
+      "latency_ms": 10.679200058802962
+    },
+    {
+      "index": 6,
+      "posted_s": 6.500418500043452,
+      "qt_dispatch_ms": 0.11949986219406128,
+      "palette": "Aurore",
+      "latency_ms": 7.118399953469634
+    },
+    {
+      "index": 7,
+      "posted_s": 7.500766099896282,
+      "qt_dispatch_ms": 0.13669999316334724,
+      "palette": "Océan",
+      "latency_ms": 7.17979995533824
+    },
+    {
+      "index": 8,
+      "posted_s": 8.501111699966714,
+      "qt_dispatch_ms": 0.05879998207092285,
+      "palette": "Aurore",
+      "latency_ms": 6.374799879267812
+    },
+    {
+      "index": 9,
+      "posted_s": 9.500152699882165,
+      "qt_dispatch_ms": 0.04300009459257126,
+      "palette": "Océan",
+      "latency_ms": 7.090700091794133
+    },
+    {
+      "index": 10,
+      "posted_s": 10.501102000009269,
+      "qt_dispatch_ms": 0.05519995465874672,
+      "palette": "Aurore",
+      "latency_ms": 7.180699845775962
+    },
+    {
+      "index": 11,
+      "posted_s": 11.500784100033343,
+      "qt_dispatch_ms": 0.031400006264448166,
+      "palette": "Océan",
+      "latency_ms": 7.461299886927009
+    },
+    {
+      "index": 12,
+      "posted_s": 12.501069899881259,
+      "qt_dispatch_ms": 0.05539995618164539,
+      "palette": "Aurore",
+      "latency_ms": 6.521699950098991
+    },
+    {
+      "index": 13,
+      "posted_s": 13.500659799901769,
+      "qt_dispatch_ms": 0.08060014806687832,
+      "palette": "Océan",
+      "latency_ms": 7.487100083380938
+    },
+    {
+      "index": 14,
+      "posted_s": 14.50139470002614,
+      "qt_dispatch_ms": 0.04349998198449612,
+      "palette": "Aurore",
+      "latency_ms": 8.081599837169051
+    },
+    {
+      "index": 15,
+      "posted_s": 15.500818999949843,
+      "qt_dispatch_ms": 0.085500068962574,
+      "palette": "Océan",
+      "latency_ms": 6.683199899271131
+    },
+    {
+      "index": 16,
+      "posted_s": 16.501795700052753,
+      "qt_dispatch_ms": 0.05269981920719147,
+      "palette": "Aurore",
+      "latency_ms": 8.173199836164713
+    },
+    {
+      "index": 17,
+      "posted_s": 17.502018600003794,
+      "qt_dispatch_ms": 0.13449997641146183,
+      "palette": "Océan",
+      "latency_ms": 8.143199840560555
+    },
+    {
+      "index": 18,
+      "posted_s": 18.500646600034088,
+      "qt_dispatch_ms": 0.07639988325536251,
+      "palette": "Aurore",
+      "latency_ms": 9.843399981036782
+    },
+    {
+      "index": 19,
+      "posted_s": 19.501396199921146,
+      "qt_dispatch_ms": 0.05550007335841656,
+      "palette": "Océan",
+      "latency_ms": 7.830699905753136
+    },
+    {
+      "index": 20,
+      "posted_s": 20.500718499999493,
+      "qt_dispatch_ms": 0.04109996370971203,
+      "palette": "Aurore",
+      "latency_ms": 6.993100047111511
+    },
+    {
+      "index": 21,
+      "posted_s": 21.501622000010684,
+      "qt_dispatch_ms": 0.04529999569058418,
+      "palette": "Océan",
+      "latency_ms": 7.700699847191572
+    },
+    {
+      "index": 22,
+      "posted_s": 22.501130499877036,
+      "qt_dispatch_ms": 0.07589999586343765,
+      "palette": "Aurore",
+      "latency_ms": 8.383500156924129
+    },
+    {
+      "index": 23,
+      "posted_s": 23.500597100006416,
+      "qt_dispatch_ms": 0.036899931728839874,
+      "palette": "Océan",
+      "latency_ms": 6.497700000181794
+    },
+    {
+      "index": 24,
+      "posted_s": 24.50144169991836,
+      "qt_dispatch_ms": 0.1292999368160963,
+      "palette": "Aurore",
+      "latency_ms": 11.391800129786134
+    },
+    {
+      "index": 25,
+      "posted_s": 25.500965799903497,
+      "qt_dispatch_ms": 0.2266999799758196,
+      "palette": "Océan",
+      "latency_ms": 9.482900146394968
+    },
+    {
+      "index": 26,
+      "posted_s": 26.500907399924472,
+      "qt_dispatch_ms": 0.3166000824421644,
+      "palette": "Aurore",
+      "latency_ms": 7.350499974563718
+    },
+    {
+      "index": 27,
+      "posted_s": 27.500133599853143,
+      "qt_dispatch_ms": 0.17150002531707287,
+      "palette": "Océan",
+      "latency_ms": 7.278800010681152
+    },
+    {
+      "index": 28,
+      "posted_s": 28.50033780001104,
+      "qt_dispatch_ms": 0.041999854147434235,
+      "palette": "Aurore",
+      "latency_ms": 6.228499813005328
+    },
+    {
+      "index": 29,
+      "posted_s": 29.501091100042686,
+      "qt_dispatch_ms": 0.048099784180521965,
+      "palette": "Océan",
+      "latency_ms": 6.383199943229556
+    }
+  ],
+  "latency_ms": {
+    "count": 30,
+    "median": 7.405899930745363,
+    "p95": 10.30309002380818,
+    "maximum": 11.391800129786134
+  },
+  "checks": {
+    "completed": true,
+    "views": true,
+    "no_loss": true,
+    "commands": true,
+    "queues": true,
+    "rss": true
+  },
+  "failure": null,
+  "notes": [
+    "Cadence sur les 30 premières secondes, démarrage inclus. Un Paint frais exige un nouveau bloc FFT.",
+    "Latence entre l’émission hors du fil Qt et le retour à la boucle après peinture de la palette A.",
+    "Pics de files et de mémoire échantillonnés. Ni enregistrement disque ni essai d’endurance."
+  ]
+}

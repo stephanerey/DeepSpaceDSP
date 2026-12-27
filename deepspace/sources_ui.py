@@ -100,7 +100,8 @@ class SourceDialog(W.QDialog):
         buttons.accepted.connect(self._validate)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
-        self.results = Queue()
+        self.results = Queue(maxsize=1)
+        self.job = False
         self.timer = C.QTimer(self)
         self.timer.timeout.connect(self._refresh)
         self.timer.start(250)
@@ -158,11 +159,14 @@ class SourceDialog(W.QDialog):
         if "agc" in values:
             self.agc.setCurrentIndex(2 if values["agc"] else 1)
         form.addRow("Commande de gain", self.agc)
-        self.extra = _field(json.dumps(values.get("options", {})), "Options du pilote en JSON")
-        form.addRow("Options du pilote (JSON)", self.extra)
+        self.saved_soapy = soapy
+        form.addRow(_label("Gains par étage et options globales ou du canal dans Réglages SDR. "
+                           "Aucune option du pilote n’est activée à l’ouverture."))
         self.capabilities = W.QPlainTextEdit()
         self.capabilities.setReadOnly(True)
         self.capabilities.setMaximumHeight(80)
+        self.device.currentTextChanged.connect(self.capabilities.clear)
+        self.channel.valueChanged.connect(self.capabilities.clear)
         form.addRow(self.capabilities)
 
     def _pointing_tab(self, form, cfg):
@@ -238,12 +242,23 @@ class SourceDialog(W.QDialog):
                 self.notice.setText(str(exc))
 
     def _async(self, job, callback):
+        if self.job:
+            return
+        self.job = True
+        def context():
+            return (self.name.currentText(),self.device.currentText(),self.channel.value(),
+                    self.server.text(),self.api_port.value())
+        initial = context()
+        def current(result):
+            if initial!=context():
+                raise ValueError("Réponse ignorée · la source a changé")
+            callback(result)
         queue = self.results
         self.notice.setText("Interrogation en cours…")
 
         def run():
             try:
-                queue.put((callback, job(), None))
+                queue.put((current, job(), None))
             except Exception as exc:
                 queue.put((callback, None, str(exc)))
         Thread(target=run, daemon=True).start()
@@ -282,8 +297,11 @@ class SourceDialog(W.QDialog):
     def _probe(self):
         selector = self.device.currentText()
         channel = self.channel.value()
-        self._async(lambda: soapy_capabilities(selector, channel),
-                    lambda info: self.capabilities.setPlainText(json.dumps(info, ensure_ascii=False)))
+        def display(info):
+            if (self.name.currentText()=="SoapySDR" and selector==self.device.currentText()
+                    and channel==self.channel.value()):
+                self.capabilities.setPlainText(json.dumps(info, ensure_ascii=False))
+        self._async(lambda: soapy_capabilities(selector, channel),display)
 
     def _listen(self):
         self.listener.abort()
@@ -310,6 +328,7 @@ class SourceDialog(W.QDialog):
                              f"{age_text} • {detail}")
         try:
             callback, result, error = self.results.get_nowait()
+            self.job = False
             if error:
                 self.notice.setText(error)
             else:
@@ -348,7 +367,12 @@ class SourceDialog(W.QDialog):
             bridge["subscription"] = dict(host=self.server.text(), port=self.api_port.value(),
                                           source_id=source_id, profile_id=profile_id,
                                           profile_revision=self.revision.value())
-        direct = dict(fs=fs, options=json_message(self.extra.text() or "{}"))
+        same = (self.saved_soapy.get("device","")==self.device.currentText()
+                and self.saved_soapy.get("channel",0)==self.channel.value())
+        old = self.saved_soapy.get("settings",{}) if same else {}
+        direct = {k:v for k,v in old.items() if k in ("gains","options","channel_options","ppm")}
+        direct.setdefault("options",{})
+        direct["fs"] = fs
         for key, field in self.options.items():
             value = field.text().strip()
             if value:
@@ -357,7 +381,7 @@ class SourceDialog(W.QDialog):
             direct["agc"] = self.agc.currentIndex() == 2
         if name == "SoapySDR" and (direct.get("center", 1) <= 0 or direct.get("bandwidth", 1) <= 0):
             raise ValueError("Le centre et la bande doivent être positifs")
-        if name == "SoapySDR" and direct.get("agc") and "gain" in direct:
+        if name == "SoapySDR" and direct.get("agc") and ("gain" in direct or direct.get("gains")):
             raise ValueError("Supprimer le gain manuel pour activer l’AGC")
         soapy = dict(device=self.device.currentText(), channel=self.channel.value(), settings=direct)
         target = {}
