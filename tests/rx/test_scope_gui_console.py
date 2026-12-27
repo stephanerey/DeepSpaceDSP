@@ -192,7 +192,7 @@ def test_restore_profile_in_new_console(desktop, tmp_path):
     assert not restored.pipe.recording and not list((tmp_path/"sessions").iterdir())
 
 
-def click_plot(scope, plot, x, *, double=True):
+def click_plot(scope, plot, x, *, double=True, shift=False):
     """Deliver real Qt mouse events at a data coordinate, including pixel rounding."""
     spectrum = plot is scope.spectrum.vb
     y = sum(plot.viewRange()[1])/2 if spectrum else len(scope.shown)//2+.5
@@ -204,16 +204,16 @@ def click_plot(scope, plot, x, *, double=True):
     instant = (scope.last.t0+scope.last.t1)/2 if spectrum else line.mid
     native = point.x() if spectrum else point.x()-scope._shift(line)
     target = canvas.viewport()
-    QTest.mouseClick(target, C.Qt.LeftButton, pos=pos)
+    QTest.mouseClick(target, C.Qt.LeftButton, C.Qt.ShiftModifier if shift else C.Qt.NoModifier, pos)
     if double:
         QTest.mouseDClick(target, C.Qt.LeftButton, pos=pos)
         QTest.mouseRelease(target, C.Qt.LeftButton, pos=pos)
     return native, instant
 
 
-@pytest.mark.parametrize("channel", ["A", "B"])
+@pytest.mark.parametrize("channel,double", [("A", False), ("A", True), ("B", True)])
 @pytest.mark.parametrize("waterfall", [False, True])
-def test_double_click_tunes_only_virtual_receiver(desktop, channel, waterfall):
+def test_plot_click_tunes_only_virtual_receiver(desktop, channel, double, waterfall):
     w = desktop()
     scope = w.scope[channel]
     deadline = monotonic()+4
@@ -226,9 +226,9 @@ def test_double_click_tunes_only_virtual_receiver(desktop, channel, waterfall):
     plot = scope.box if waterfall else scope.spectrum.vb
     cfg, rf, rev = w.cfg, w.rf, w.pipe.revision
     x = 4200 if channel=="A" else 156
-    click_plot(scope, plot, x, double=False)
+    click_plot(scope, plot, x, double=False, shift=channel=="A")
     assert w.cfg==cfg and w.pipe.revision==rev and w.pick and w.pick["view"]==channel, (scope.status.text(), w.notice.text())
-    native, t = click_plot(scope, plot, x)
+    native, t = click_plot(scope, plot, x, double=double)
     delta = native-float(cfg.law.evaluate(t)[0]) if channel=="A" else native
     assert w.pipe.revision==rev+1, w.notice.text()
     assert w.rf==rf and w.pipe.last.center==rf.center and w.radio is None
@@ -237,24 +237,27 @@ def test_double_click_tunes_only_virtual_receiver(desktop, channel, waterfall):
     assert (w.cfg.a,w.cfg.b,w.cfg.factor)==(cfg.a,cfg.b,cfg.factor)
 
 
-def test_double_click_honors_lock_band_and_protected_mode(desktop):
+def test_click_a_honors_lock_band_and_protected_mode(desktop):
     w = desktop()
     a = w.scope["A"]
     cfg, rev = w.cfg, w.pipe.revision
     w.panels["B"].lock.setChecked(True)
-    click_plot(a, a.spectrum.vb, 4100)
+    click_plot(a, a.spectrum.vb, 4100, double=False)
     assert "verrouillé" in w.notice.text()
     w.panels["B"].lock.setChecked(False)
-    click_plot(a, a.spectrum.vb, 9700)
+    click_plot(a, a.spectrum.vb, 9700, double=False)
     assert "Hors bande" in w.notice.text()
     w.modes.mode.setCurrentIndex(1)
-    click_plot(a, a.spectrum.vb, 4100)
+    click_plot(a, a.spectrum.vb, 4100, double=False)
     assert w.change and w.cfg==cfg and w.pipe.revision==rev
+    proposal = w.change
+    click_plot(a, a.spectrum.vb, 5200, double=False)
+    assert w.change is proposal and "validez ou annulez" in w.message.text()
     w.cancel_change()
     assert w.cfg==cfg and w.pipe.revision==rev
 
 
-def test_double_click_preserves_doppler_table_and_ignores_gaps(desktop):
+def test_click_a_preserves_doppler_table_and_ignores_gaps(desktop):
     from dataclasses import replace
     w = desktop()
     a = w.scope["A"]
@@ -262,7 +265,7 @@ def test_double_click_preserves_doppler_table_and_ignores_gaps(desktop):
     w.configure(replace(w.cfg, law=law))
     rev = w.pipe.revision
     # A remains usable across a digital retune. Use the date of the selected line.
-    native, t = click_plot(a, a.box, 4100)
+    native, t = click_plot(a, a.box, 4100, double=False)
     assert w.cfg.law.table == law.table and w.cfg.law.source == "UTC"
     assert w.cfg.law.evaluate(t)[0] == pytest.approx(native)
     assert w.pipe.revision == rev + 1
@@ -271,6 +274,5 @@ def test_double_click_preserves_doppler_table_and_ignores_gaps(desktop):
     rows[i] = None
     a.shown = tuple(rows)
     pos = a.canvas.mapFromScene(a.box.mapViewToScene(C.QPointF(2300, i+.5)))
-    QTest.mouseDClick(a.canvas.viewport(), C.Qt.LeftButton, pos=pos)
-    QTest.mouseRelease(a.canvas.viewport(), C.Qt.LeftButton, pos=pos)
+    QTest.mouseClick(a.canvas.viewport(), C.Qt.LeftButton, pos=pos)
     assert w.pipe.revision == rev + 1 and "Rupture" in a.status.text()

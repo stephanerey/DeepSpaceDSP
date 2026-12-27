@@ -52,11 +52,13 @@ Pour un essai sans matériel, revenez à **Observation → Simulation**. Décoch
 
 ### Accorder B directement sur un signal
 
-Un **clic simple** sur un spectre ou un waterfall garde un repère. Un **double-clic gauche** accorde le récepteur virtuel B sur la fréquence pointée dans A ou B. Pour viser finement, zoomez d’abord à la molette. Le SDR reste en place, la largeur du canal et les deux RBW sont conservées.
+Dans **A**, un **clic gauche** sur le spectre ou le waterfall accorde le récepteur virtuel B à la fréquence pointée. Dans **B**, utilisez un **double-clic gauche**. Pour viser finement, zoomez d’abord à la molette. Le SDR reste en place, la largeur du canal et les deux RBW sont conservées.
+
+Pour poser un repère sans déplacer B, utilisez **Maj + clic** dans A ou un clic simple dans B. Glissez dans le waterfall pour sélectionner une zone. Si le bandeau propose déjà une modification, validez ou annulez celle-ci avant de régler B.
 
 Dans A, visez la porteuse. Dans B, visez son résidu pour le ramener à zéro. En suivi Doppler, le décalage se calcule à la date de la ligne du waterfall ou de la dernière FFT du spectre. La pente ou la table reste active. **Prédiction** permet de retirer le biais. Un nouvel accord lance un nouveau cumul B. Si un traitement ou un enregistrement est protégé, utilisez **Appliquer** ou **Échap**. Une hachure, un point hors bande ou le verrou de B empêchent l’accord.
 
-Pour vérifier le cadran A, changez un chiffre. La consigne reste affichée pendant la réponse du pilote. Un arrondi peut modifier les derniers chiffres. Le traitement bascule à réception des nouveaux IQ. En cas de refus ou d’annulation, le cadran reprend la valeur précédente.
+Vérifiez la version et le dossier de lancement dans la barre de titre. Changez un chiffre de A. La consigne et sa fréquence convertie restent affichées pendant la réponse du pilote, sans changement de libellé. Le bandeau inférieur signale l’attente. Un arrondi peut modifier les derniers chiffres. Le traitement bascule à réception des nouveaux IQ. En cas de refus ou d’annulation, le cadran reprend la valeur précédente.
 
 ## 3. Lire une résolution et une date
 

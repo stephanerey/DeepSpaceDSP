@@ -245,11 +245,8 @@ class SelectionBox(pg.ViewBox):
 
     def mouseClickEvent(self, ev):
         if ev.button() == C.Qt.LeftButton:
+            # Scope._click dispatches both plots once via sigMouseClicked.
             ev.accept()
-            # The scene handles the second click for both plots.
-            if not ev.double():
-                p = self.mapToView(ev.pos())
-                self.selection.emit(p, p, True)
         else:
             super().mouseClickEvent(ev)
 
@@ -787,7 +784,8 @@ class Scope(W.QWidget):
         self.cadence.setText("Waterfall")
         self.ruler.hide()
         self.tag.hide()
-        self.status.setText("Waterfall   ·   Cliquer ou glisser pour sélectionner une zone")
+        self.status.setText("Clic pour accorder B · Maj + clic pour un repère" if self.channel == "A"
+                            else "Clic pour un repère · double-clic pour accorder B")
         self.image.clear()
         self.holes.setPath(G.QPainterPath())
         self.region.hide()
@@ -1258,7 +1256,7 @@ class Scope(W.QWidget):
         if spectrum:
             line = self.shown[-1]
             x = self.spectrum.vb.mapSceneToView(point).x()
-        elif event.double() and self.box.sceneBoundingRect().contains(point):
+        elif self.box.sceneBoundingRect().contains(point):
             cursor = self.box.mapSceneToView(point)
             line = self._row(cursor.y())
             if line is None:
@@ -1269,7 +1267,12 @@ class Scope(W.QWidget):
             return
         if line is None:
             return
-        if event.double():
+        # Qt delivers a single click before the double click. A has already
+        # tuned at that point, so never reapply the bias to a later line.
+        if self.channel == "A" and event.double():
+            return
+        tune = self.channel == "A" or event.double()
+        if tune and not (event.modifiers() & C.Qt.ShiftModifier):
             low, high = self._bounds()
             if not low <= x <= high:
                 self.status.setText("Hors bande à cette date")
@@ -1278,8 +1281,8 @@ class Scope(W.QWidget):
                 # The last waterfall line can aggregate several FFTs.
                 line = replace(line, t0=self.last.t0, t1=self.last.t1, q=self.last.q)
             self.tuneRequested.emit(x, line)
-        elif not self.adjust:
-            pos = C.QPointF(x + self._shift(line), len(self.shown)-.5)
+        elif not spectrum or not self.adjust:
+            pos = C.QPointF(x + self._shift(line), len(self.shown)-.5) if spectrum else cursor
             self._select(pos, pos, True)
 
     def line_at(self, t):

@@ -341,7 +341,7 @@ def navigation(w,views,sessions,results):
     w.playback.hide()
     controls,row=line("commands",38,7)
     w.inspect=button("inspect","Inspecter",lambda:w.adjust.setChecked(False),check=True)
-    w.inspect.setToolTip("Clic pour inspecter · double-clic dans un spectre ou un waterfall pour accorder B")
+    w.inspect.setToolTip("Clic dans A ou double-clic dans B pour accorder B · Maj + clic pour un repère")
     w.inspect.setChecked(True)
     w.adjust=button("adjustB","Ajuster B",check=True)
     w.adjust.toggled.connect(w.set_adjust)

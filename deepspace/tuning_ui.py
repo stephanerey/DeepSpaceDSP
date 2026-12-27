@@ -114,6 +114,21 @@ class Tuning:
         W.QApplication.clipboard().setText(format(value,".6f"))
         self.notice.setText("FI conseillée copiée · "+fmt(value,6)+" Hz")
 
+    def displayed_receiver(self):
+        """Une seule FI pour les deux lectures de A, sans anticiper celle du DSP."""
+        if self.gesture and self.gesture[0]=="A":
+            _,_,rf,_,show=self.gesture
+            fi=self.target_value if show else physical(rf,self.target_value)
+        elif self.change and self.proposed_fi is not None:
+            fi=self.proposed_fi
+        elif self.waiting and "center" in self.waiting[1]:
+            fi=self.waiting[1]["center"]
+        elif self.sim_pending is not None and not self.pipe.done.is_set():
+            fi=self.sim_pending
+        else:
+            return self.rf
+        return replace(self.rf,center=fi)
+
     def identify(self):
         if not self.pipe or not hasattr(self,"panels"):
             return
@@ -152,43 +167,31 @@ class Tuning:
         if ready:
             ro="" if self.ranges else "Plages du pilote indisponibles"
         if local:
-            ro="Accord simulé en attente" if self.sim_pending is not None else ""
+            ro=""
         if not absolute:
             ro="Centre inconnu"
-        if self.waiting:
-            ro="En attente du pilote"
         if a.lock.isChecked():
             ro="Cadran A verrouillé"
-        a.lock.setToolTip(ro or "Verrouiller A")
         unitA="FI SDR" if show else "RF CIEL" if conversion else "CENTRE SDR"
-        suffix="   ·   LECTURE" if ro else ""
-        if a.width()<560 and ro:
-            suffix="   ·   Fixe"
-        a.tag.setText(unitA+"  /  PAS "+metric(a.dial.step)+suffix if a.width()>535 else
-                      unitA+" · "+metric(a.dial.step)+(" · Fixe" if ro else ""))
+        suffix=("   ·   LECTURE" if a.width()>=560 else "   ·   Fixe") if ro else ""
         if self.mode=="SDRBridge":
             a.tag.setText("CENTRE SDR   /   Piloté par SDRBridge")
+        else:
+            a.tag.setText(unitA+("  /  PAS " if a.width()>535 else " · ")+metric(a.dial.step)+suffix)
+        # Une attente transitoire bloque l'envoi, sans basculer le bandeau en lecture seule.
+        if self.waiting:
+            ro=("Attente des nouveaux IQ" if self.inspector.revision==self.waiting[0]
+                else "En attente du pilote")
+        elif local and self.sim_pending is not None:
+            ro="Accord simulé en attente"
+        a.lock.setToolTip(ro or "Verrouiller A")
+        display_rf=self.displayed_receiver()
+        display_sky=sky(display_rf)
         a.first.setText("RF au ciel" if show or not conversion else ("FI SDR · simulée" if local else "FI SDR"))
-        a.second.setText(fmt(sky(rf) if show or not conversion else rf.center,4)+" Hz" if absolute else "Inconnue")
-        # Le cadran suit la consigne dès le premier cran. Les calculs et B
-        # gardent la FI du dernier bloc reçu jusqu'à la transition effective.
-        display_rf=rf
-        if local and self.sim_pending is not None:
-            display_rf=replace(rf,center=self.sim_pending)
-            a.first.setText("FI simulée · demande")
-            a.second.setText(fmt(self.sim_pending,6)+" Hz")
-        if self.change and self.proposed_fi is not None:
-            display_rf=replace(rf,center=self.proposed_fi)
-            a.first.setText("FI proposée · à valider")
-            a.second.setText(fmt(self.proposed_fi,6)+" Hz")
-        if self.waiting and "center" in self.waiting[1]:
-            display_rf=replace(rf,center=self.waiting[1]["center"])
-            a.first.setText("FI relue · attente IQ" if self.inspector.revision==self.waiting[0]
-                            else "FI demandée · attente")
-            a.second.setText(fmt(display_rf.center,6)+" Hz")
+        secondary=display_sky if show or not conversion else display_rf.center
+        a.second.setText(fmt(secondary,6)+" Hz" if secondary is not None else "Inconnue")
         a.second.setToolTip(a.second.text())
-        if self.gesture is None or self.gesture[0]!="A":
-            a.dial.telemetry(display_rf.center if show else sky(display_rf),ro)
+        a.dial.telemetry(display_rf.center if show else display_sky,ro)
         for panel in (a,b):
             panel.lock.setText(("Verrouillé" if panel.lock.isChecked() else "Verrou")
                                if panel.width()>510 else ("Fermé" if panel.lock.isChecked() else "Verrou"))
@@ -236,14 +239,15 @@ class Tuning:
             self.change=None
             self.confirm.hide()
             self.sync_fft()
-        if self.gesture is not None and key!=self.gesture[0]:
-            self.cancel_change()
-        if self.gesture is None:
+        # Remplacer le geste en une fois. cancel_change() réafficherait la
+        # télémétrie précédente entre l'édition du nouveau chiffre et sa prise en compte.
+        if self.gesture is None or key!=self.gesture[0]:
             # La loi a pu avancer depuis le dernier rafraîchissement du cadran.
             self.gesture=(key,self.dial_q,self.rf,self.cfg,self.show_fi)
         self.by_step=self.vfo[key].by_step
         self.target_value=dec(value)
         self.debounce.start()
+        self.identify()
         impact=" · nouveau segment et cumul" if key=="A" else " · nouveau cumul"
         self.notice.setText(f"{key} · demande {fmt(value,6)} Hz"+impact+" · Échap annule")
 
@@ -491,8 +495,7 @@ class Tuning:
     def set_adjust(self,enabled):
         self.inspect.setChecked(not enabled)
         self.scope["A"].set_adjust(enabled)
-        self.notice.setText("Déplacez la bande ou ses bords, puis validez." if enabled else
-                            "Clic pour inspecter · double-clic sur un signal pour accorder B")
+        self.notice.setText("Déplacez la bande ou ses bords, puis validez." if enabled else self.inspect.toolTip())
 
     def request_fft(self,key,fft):
         f=self.pipe.last

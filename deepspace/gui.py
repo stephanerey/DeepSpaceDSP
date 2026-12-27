@@ -10,7 +10,7 @@ from uuid import uuid4
 import numpy as np
 import psutil
 from PyQt5 import QtCore as C, QtWidgets as W
-from . import dialogs,formats,observing
+from . import __version__,dialogs,formats,observing
 from .dsp import Config,Engine,FFT,Law
 from .model import RF,Frame
 from .pipeline import Pipeline
@@ -62,7 +62,8 @@ class Observatory(Tuning,W.QMainWindow):
             self.local=self.local/'atelier'
         self.sessions.mkdir(parents=True,exist_ok=True)
         self.local.mkdir(parents=True,exist_ok=True)
-        self.setWindowTitle("DeepSpaceDSP   ·   Observation radio")
+        location=ROOT.anchor+str(Path("…")/ROOT.name)
+        self.setWindowTitle(f"DeepSpaceDSP v{__version__}   ·   Observation radio   ·   {location}")
         self.setWindowIcon(app_icon())
         self.setStyleSheet(STYLE)
         self.resize(1390,840)
@@ -345,7 +346,7 @@ class Observatory(Tuning,W.QMainWindow):
         self.simulator=blocks if isinstance(blocks,Simulator) else None
         self.sim_pending=None
         self.pipe.start(blocks,realtime,preload,live)
-        self.notice.setText("Clic pour inspecter · double-clic sur un signal pour accorder B")
+        self.notice.setText(self.inspect.toolTip())
         self.identify()
         self.status()
 
@@ -906,12 +907,16 @@ class Observatory(Tuning,W.QMainWindow):
 
     def tune_signal(self,key,x,line):
         """Centrer B sur le signal à son époque, sans toucher à la FI ni à la grille."""
+        if self.change:
+            # La confirmation occupe la place de la barre d'état habituelle.
+            self.message.setText("Avant de régler B, validez ou annulez · "+self.message.toolTip())
+            return
         if self.panels["B"].lock.isChecked():
             raise ValueError("Cadran B verrouillé")
         if self.mode in ("Relecture F","Relecture B") or self.pipe.last is None:
             raise ValueError("IQ A absents")
-        if self.gesture or self.waiting or self.sim_pending is not None or self.change:
-            raise ValueError("Modification en attente · validez ou annulez avant l’accord de B")
+        if self.gesture or self.waiting or self.sim_pending is not None:
+            raise ValueError("Accord en cours · attendez les nouveaux IQ avant de régler B")
         if line.rf!=self.rf or self.pipe.last.center!=self.rf.center:
             raise ValueError("L’accord de A a changé · choisissez une ligne du nouvel accord")
         law=self.cfg.law

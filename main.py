@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import sys
 from PyQt5 import QtCore as C, QtGui as G, QtWidgets as W
+from deepspace import __version__
 from deepspace.gui import Observatory
 
 
@@ -16,6 +17,7 @@ def main():
     args=parser.parse_args()
     W.QApplication.setAttribute(C.Qt.AA_EnableHighDpiScaling)
     app=W.QApplication(sys.argv[:1])
+    app.setApplicationVersion(__version__)
     app.setStyle("Fusion")
     app.setFont(G.QFont("Segoe UI", 9))
     window=Observatory(atelier=bool(args.atelier))
