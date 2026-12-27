@@ -1,0 +1,59 @@
+{
+  "plan": {
+    "fs": 32.0,
+    "samples": 512,
+    "sizes": [
+      32,
+      64
+    ],
+    "slopes": [
+      -0.03,
+      0.0,
+      0.03
+    ],
+    "widths": [
+      1,
+      3
+    ],
+    "span_hz": 4.0,
+    "noise_power": 1.0
+  },
+  "noise": "PCG64 complex circular white",
+  "batch": 100,
+  "runs": [
+    {
+      "seed": 2026122691,
+      "n": 10000,
+      "input_sha256": "232625e371540f9d920c6a5126c3ed21070b04a5235906c57197f02930103f98"
+    },
+    {
+      "seed": 2026122692,
+      "n": 10000,
+      "input_sha256": "12eeb9e713f93ba52903c64c156a99f59228b559293da64d929cf102b5b067d7"
+    }
+  ],
+  "quantile": 0.995,
+  "method": "higher",
+  "threshold": 5.617659775178348,
+  "decision": "strictly greater",
+  "validation": {
+    "exceedances": 47,
+    "fraction": 0.0047,
+    "wilson_95": [
+      0.003536501767139378,
+      0.006243887018852858
+    ]
+  },
+  "fixed_q995": 2.974373443294226,
+  "fixed_above_global": {
+    "exceedances": 0,
+    "fraction": 0.0,
+    "wilson_95": [
+      0.0,
+      0.00038399837067659557
+    ]
+  },
+  "scope": "D11 only, no mask, boxcar, zero overlap, full IQ frame",
+  "upper_limit_met": true,
+  "elapsed_s": 7.579917100025341
+}

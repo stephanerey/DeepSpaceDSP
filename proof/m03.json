@@ -1,0 +1,70 @@
+{
+  "provenance": "simulation",
+  "command": "python -m pytest -q tests/dsn/test_history.py",
+  "seed": 20261227,
+  "origin": "9007199254741025",
+  "source_rate": 512.0,
+  "selection": {
+    "source_start": "9007199254743073",
+    "source_end_exclusive": "9007199254748193",
+    "stride": 1
+  },
+  "fft_count": 39,
+  "interrupted_at": "9007199254745200",
+  "restored_at": "9007199254745121",
+  "events": [
+    {
+      "start": "9007199254743073",
+      "time_s": 4.0,
+      "end_exclusive": null,
+      "kind": "Pointage",
+      "detail": "Az +0.08°  ·  Él -0.22°"
+    },
+    {
+      "start": "9007199254743329",
+      "time_s": 4.5,
+      "end_exclusive": null,
+      "kind": "Gain",
+      "detail": "11.5 dB"
+    },
+    {
+      "start": "9007199254744353",
+      "time_s": 6.5,
+      "end_exclusive": "9007199254744481",
+      "kind": "Perte",
+      "detail": "128 paires IQ absentes"
+    },
+    {
+      "start": "9007199254744609",
+      "time_s": 7.0,
+      "end_exclusive": null,
+      "kind": "Traitement",
+      "detail": "Traitement"
+    },
+    {
+      "start": "9007199254745121",
+      "time_s": 8.0,
+      "end_exclusive": null,
+      "kind": "Reprise",
+      "detail": "Fin de l’état durable"
+    },
+    {
+      "start": "9007199254747169",
+      "time_s": 12.0,
+      "end_exclusive": null,
+      "kind": "Pointage",
+      "detail": "Az +0.1°  ·  Él -0.12°"
+    }
+  ],
+  "exact_direct_and_resumed_sha256": {
+    "time_s": "f373d80ba5b100402a3ebddefd3b97bb07bd4956c4ffd9ae35efdeedc5353a71",
+    "raw_hz": "c53e13f5a1cad451bdd18cd51fc730a8710313b396032a03f283b3f0f8ce9f62",
+    "prediction_hz": "c53e13f5a1cad451bdd18cd51fc730a8710313b396032a03f283b3f0f8ce9f62",
+    "residual_hz": "6287e17fe5efcb191aec8a2578e685d0a1040a0ab53bd1f02c7f49cc6c8fced7",
+    "peak_psd": "a42f13d7a8111808882544891177ca9e39c052f053277adcb4e30186674a6502",
+    "zero_psd": "a42f13d7a8111808882544891177ca9e39c052f053277adcb4e30186674a6502",
+    "noise_psd": "0580f56ce16c1217376deb58ad9775d98582d8fbef2499132f4f417bdaead17a",
+    "convergence_s": "264f8c9150dc610674699ab35762e3a47e56e932c36c893ccaca49362810e40e",
+    "convergence": "54c2bce54c21e00d4e92e88e2c304a73dc2c64933686e4a2ac655dd6db33161a"
+  }
+}

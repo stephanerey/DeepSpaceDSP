@@ -1,0 +1,177 @@
+{
+  "capture": {
+    "fs_hz": 2000000,
+    "center_hz": 200000000,
+    "iq": 5372640,
+    "seconds": 2.68632,
+    "adapter": "SoapySDR",
+    "format": "CF32",
+    "bandwidth_hz": 1536000.0,
+    "gain_db": 30.0,
+    "agc": true,
+    "simulated": false,
+    "rms": 0.11742834296545276,
+    "peak_component": 0.45794677734375,
+    "components_at_full_scale": 0
+  },
+  "hypothesis": {
+    "block": "8C",
+    "center_hz": 199360000,
+    "upper_hz": 200128000,
+    "lower_hz": 198592000,
+    "lower_in_capture": false
+  },
+  "spectra": {
+    "window": "Hann périodique",
+    "fft": 2000,
+    "overlap": 0,
+    "count": 2686,
+    "discarded_iq": 640,
+    "bin_hz": 1000.0,
+    "enbw_hz": 1500.0,
+    "engine_welch_max_abs_db": 4.263256414560601e-14,
+    "trace_welch_max_abs_db": 2.842170943040401e-14,
+    "waterfall_welch_max_abs_db": 2.842170943040401e-14,
+    "left_khz": [
+      30,
+      120
+    ],
+    "left_dbfs_hz": -79.03624467728014,
+    "right_khz": [
+      140,
+      230
+    ],
+    "right_dbfs_hz": -84.45540422336278,
+    "right_minus_left_db": -5.419159546082639,
+    "waterfall_interval_s": 0.1,
+    "waterfall_rows": 27,
+    "last_row_windows": 86,
+    "waterfall_step_min_median_max_db": [
+      -5.59802139299579,
+      -5.4207604526236395,
+      -5.204972522647324
+    ],
+    "steepest_fall_khz": [
+      128,
+      129
+    ],
+    "steepest_fall_db": -2.0965488052101193,
+    "edge_dbfs_hz": {
+      "120": -78.58080010606295,
+      "121": -78.74131236440557,
+      "122": -79.02551928749173,
+      "123": -79.3811889461926,
+      "124": -79.77051345469901,
+      "125": -79.82089284826316,
+      "126": -79.9456738114109,
+      "127": -80.01162103675868,
+      "128": -80.49425634726987,
+      "129": -82.59080515247999,
+      "130": -84.12677993657951,
+      "131": -84.19308158061762,
+      "132": -84.12028170746564,
+      "133": -84.30235239401546,
+      "134": -84.43597417598002,
+      "135": -84.34979167835124,
+      "136": -84.30140123064824,
+      "137": -84.43623856427283,
+      "138": -84.31705921780943,
+      "139": -84.3071380821894,
+      "140": -84.27715322203007
+    },
+    "center_khz": -640,
+    "center_dbfs_hz": -82.05728304559342,
+    "center_vs_5_bins_each_side_db": -1.9798937854953635
+  },
+  "timing": {
+    "sample_clock": "Fréquence déclarée, horloge non étalonnée",
+    "normalization": "IQ recentrés. Module du produit conjugué moyen divisé par la puissance moyenne.",
+    "lag_iq": {
+      "1996": 0.009032268961952066,
+      "1997": 0.014943613651676515,
+      "1998": 0.016408874539689294,
+      "1999": 0.07929516240629958,
+      "2000": 0.11337493891788679,
+      "2001": 0.07895290120340569,
+      "2002": 0.016217138730469066,
+      "2003": 0.014187038920274819,
+      "2004": 0.00875289749600925
+    },
+    "product_spectrum": {
+      "averaging_iq": 128,
+      "resolution_hz": 0.3723962057295391,
+      "grid_hz": 0.029802322387695312,
+      "search_radius_hz": 5,
+      "median_radius_hz": 30,
+      "peaks": [
+        {
+          "harmonic": 77,
+          "expected_hz": 802.0833333333334,
+          "observed_hz": 802.069902420044,
+          "vs_local_median_db": 41.96059975101092
+        },
+        {
+          "harmonic": 154,
+          "expected_hz": 1604.1666666666667,
+          "observed_hz": 1604.1696071624756,
+          "vs_local_median_db": 40.719455325440336
+        },
+        {
+          "harmonic": 231,
+          "expected_hz": 2406.25,
+          "observed_hz": 2406.2395095825195,
+          "vs_local_median_db": 38.393571450044476
+        }
+      ]
+    },
+    "mode_i": {
+      "frame_iq": 192000,
+      "frame_ms": 96.0,
+      "null_iq": 2593.75,
+      "symbol_iq": 2492.1875,
+      "symbol_hz": 802.5078369905956,
+      "symbols": 76,
+      "guard_iq": 492.1875,
+      "useful_iq": 2000,
+      "subcarrier_spacing_hz": 1000.0
+    },
+    "periods": 27,
+    "training_periods": 13,
+    "start_iq": 130138,
+    "validation_start_iq": 130136,
+    "null_vs_mean_db": -3.485996667906146,
+    "null_validation_vs_mean_db": -3.4626087776729952,
+    "null_min_max_db": [
+      -3.6933449895581356,
+      -3.0893006255500595
+    ],
+    "guard_abs_mean": 0.5773125323457658,
+    "guard_abs_min": 0.534814747224873,
+    "control_offset_iq": 1200,
+    "control_abs_mean": 0.009607406427247837,
+    "guard_width_half_amplitude_iq": 493,
+    "guard_phase_rad": 1.143899420428813,
+    "apparent_offset_mod_1khz_hz": 182.05724716119985,
+    "frame_lag_first_symbol": 0.5597555970417696,
+    "frame_lag_other_symbols_mean": 0.005687889653923947,
+    "frame_lag_other_symbols_max": 0.06344155569099567,
+    "subbands": {
+      "taps": 161,
+      "window": "Hamming",
+      "half_width_hz": 230000,
+      "by_center_hz": {
+        "-370000": {
+          "null_vs_mean_db": -5.359065793420137,
+          "product_over_power": 0.14277211369163365,
+          "guard_product_over_power": 0.7236063545519925
+        },
+        "370000": {
+          "null_vs_mean_db": 0.2136124751510238,
+          "product_over_power": 0.0014408248714296386,
+          "guard_product_over_power": 0.002599090933181307
+        }
+      }
+    }
+  },
+  "limits": "Diagnostic descriptif ciblé. Aucun décodage de service, d’émetteur ou de codec."
+}

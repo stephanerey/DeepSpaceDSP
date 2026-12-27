@@ -1,0 +1,397 @@
+{
+  "version": "1.0",
+  "provenance": "simulation",
+  "profile": "PRD 1.0 AC07 only",
+  "python": "3.12.8",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.1.3",
+  "bit_generator": "PCG64",
+  "dtype": "complex128",
+  "batch_size": 100,
+  "fs_hz": 64,
+  "fft_samples": 128,
+  "window": "rectangular",
+  "overlap": 0,
+  "mask": null,
+  "prefix_frames": [
+    16,
+    32
+  ],
+  "freq_hz": [
+    -8.0,
+    -7.5,
+    -7.0,
+    -6.5,
+    -6.0,
+    -5.5,
+    -5.0,
+    -4.5,
+    -4.0,
+    -3.5,
+    -3.0,
+    -2.5,
+    -2.0,
+    -1.5,
+    -1.0,
+    -0.5,
+    0.0,
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    5.5,
+    6.0,
+    6.5,
+    7.0,
+    7.5,
+    8.0
+  ],
+  "drift_hz_s": [
+    -0.02,
+    -0.01,
+    0.0,
+    0.01,
+    0.02
+  ],
+  "hypotheses": 330,
+  "fixed_point_hz_hz_per_s_frames": [
+    0,
+    0,
+    32
+  ],
+  "confidence": "Wilson 95% two-sided",
+  "decision": "strictly above frozen threshold",
+  "order": "prefix, slope, frequency, C-order",
+  "calibration": {
+    "n": 10000,
+    "seed": 2026122601,
+    "iq_sha256": "48d7445de9f9fb320b68ed20bda513e0d63eac990948a2ac8dbfa27daf53f674",
+    "quantile": 0.995,
+    "method": "higher",
+    "order_statistic_one_based": 9951,
+    "threshold": 5.401098195722611
+  },
+  "validation": {
+    "n": 10000,
+    "seed": 2026122602,
+    "iq_sha256": "45ed244e5c82881156ae71511629ee6c3f75c599285a819bbc6ee6b7934437d3",
+    "exceedances": 56,
+    "fraction": 0.0056,
+    "wilson_95": [
+      0.004315267073552004,
+      0.007264430515373014
+    ],
+    "threshold_frozen": 5.401098195722611,
+    "upper_bound_le_1pct": true,
+    "fixed_point": {
+      "exceedances": 0,
+      "fraction": 0.0,
+      "wilson_95": [
+        0.0,
+        0.00038399837067659557
+      ]
+    },
+    "quantiles": [
+      0.5,
+      0.95,
+      0.99,
+      0.995
+    ],
+    "fixed_z": [
+      -0.029994067269489402,
+      1.6793603434864466,
+      2.48491363512252,
+      2.7625297964356226
+    ],
+    "maximum_z": [
+      3.143224709793173,
+      4.410577026211769,
+      5.116573653300087,
+      5.45177891642415
+    ]
+  },
+  "new_validations": [
+    {
+      "n": 10000,
+      "seed": 2026122701,
+      "iq_sha256": "1fb5056bb2523e3c5a7455f50f614d184b22e48f9a5288d35098a757f862f327",
+      "exceedances": 40,
+      "fraction": 0.004,
+      "wilson_95": [
+        0.002939013737731544,
+        0.005441912645979639
+      ],
+      "threshold_frozen": 5.401098195722611,
+      "upper_bound_le_1pct": true,
+      "fixed_point": {
+        "exceedances": 0,
+        "fraction": 0.0,
+        "wilson_95": [
+          0.0,
+          0.00038399837067659557
+        ]
+      },
+      "quantiles": [
+        0.5,
+        0.95,
+        0.99,
+        0.995
+      ],
+      "fixed_z": [
+        -0.024538986683778012,
+        1.7424141661116446,
+        2.547970344867158,
+        2.8533146253476738
+      ],
+      "maximum_z": [
+        3.1500865978583548,
+        4.367158354706252,
+        5.01308832407142,
+        5.31250272551064
+      ]
+    },
+    {
+      "n": 10000,
+      "seed": 2026122702,
+      "iq_sha256": "e630ec42f0956f8d88ba5026b5924c945907ea1ea34c4f4758b64811e8173915",
+      "exceedances": 32,
+      "fraction": 0.0032,
+      "wilson_95": [
+        0.0022677138537914978,
+        0.004513826927312767
+      ],
+      "threshold_frozen": 5.401098195722611,
+      "upper_bound_le_1pct": true,
+      "fixed_point": {
+        "exceedances": 0,
+        "fraction": 0.0,
+        "wilson_95": [
+          0.0,
+          0.00038399837067659557
+        ]
+      },
+      "quantiles": [
+        0.5,
+        0.95,
+        0.99,
+        0.995
+      ],
+      "fixed_z": [
+        -0.02644166630827135,
+        1.7548574802645842,
+        2.5503922158247843,
+        2.9115697706007286
+      ],
+      "maximum_z": [
+        3.1795346406905534,
+        4.350442920334114,
+        5.015883085474527,
+        5.214585895344184
+      ]
+    }
+  ],
+  "detection": [
+    {
+      "n": 1000,
+      "seed": 2026122603,
+      "iq_sha256": "4df42646d0f704353672243eeaa7a288810e68c438ae974cc7e6de9d7082b860",
+      "snr_bin_db": -12,
+      "cn0_db_hz": -15.010299956639813,
+      "triggered": {
+        "exceedances": 3,
+        "fraction": 0.003,
+        "wilson_95": [
+          0.0010207838811386195,
+          0.008783014053503173
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 0,
+        "fraction": 0.0,
+        "wilson_95": [
+          2.168404344971009e-19,
+          0.0038267584855551217
+        ]
+      },
+      "by_duration": [
+        {
+          "seconds": 32.0,
+          "triggered": {
+            "exceedances": 3,
+            "fraction": 0.003,
+            "wilson_95": [
+              0.0010207838811386195,
+              0.008783014053503173
+            ]
+          }
+        },
+        {
+          "seconds": 64.0,
+          "triggered": {
+            "exceedances": 0,
+            "fraction": 0.0,
+            "wilson_95": [
+              2.168404344971009e-19,
+              0.0038267584855551217
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "n": 1000,
+      "seed": 2026122604,
+      "iq_sha256": "6074fa06b05ac34669ff13598a0331041a5ade3ceeffaacca64a1bdada5c2c3b",
+      "snr_bin_db": -8,
+      "cn0_db_hz": -11.010299956639813,
+      "triggered": {
+        "exceedances": 10,
+        "fraction": 0.01,
+        "wilson_95": [
+          0.005440754445529249,
+          0.01830946887031477
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 1,
+        "fraction": 0.001,
+        "wilson_95": [
+          0.00017654637062607809,
+          0.005642558597957934
+        ]
+      },
+      "by_duration": [
+        {
+          "seconds": 32.0,
+          "triggered": {
+            "exceedances": 10,
+            "fraction": 0.01,
+            "wilson_95": [
+              0.005440754445529249,
+              0.01830946887031477
+            ]
+          }
+        },
+        {
+          "seconds": 64.0,
+          "triggered": {
+            "exceedances": 1,
+            "fraction": 0.001,
+            "wilson_95": [
+              0.00017654637062607809,
+              0.005642558597957934
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "n": 1000,
+      "seed": 2026122605,
+      "iq_sha256": "120f8875f246999d529d650da2311453b7987076701bd32d5fe020406b372924",
+      "snr_bin_db": -4,
+      "cn0_db_hz": -7.0102999566398125,
+      "triggered": {
+        "exceedances": 26,
+        "fraction": 0.026,
+        "wilson_95": [
+          0.01780393820161633,
+          0.03782382884268992
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 12,
+        "fraction": 0.012,
+        "wilson_95": [
+          0.006877647806403522,
+          0.020857268475498278
+        ]
+      },
+      "by_duration": [
+        {
+          "seconds": 32.0,
+          "triggered": {
+            "exceedances": 15,
+            "fraction": 0.015,
+            "wilson_95": [
+              0.009110978804081672,
+              0.024600976926906794
+            ]
+          }
+        },
+        {
+          "seconds": 64.0,
+          "triggered": {
+            "exceedances": 17,
+            "fraction": 0.017,
+            "wilson_95": [
+              0.01064068985681633,
+              0.027055958840229925
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "n": 1000,
+      "seed": 2026122606,
+      "iq_sha256": "e6e0838950c010d5e24b2e1c174e7647da8a27274fdb4104be01cee9a2133787",
+      "snr_bin_db": 0,
+      "cn0_db_hz": -3.010299956639812,
+      "triggered": {
+        "exceedances": 549,
+        "fraction": 0.549,
+        "wilson_95": [
+          0.5180304041955376,
+          0.5795945734728781
+        ]
+      },
+      "triggered_exact_pair": {
+        "exceedances": 521,
+        "fraction": 0.521,
+        "wilson_95": [
+          0.49001642660541767,
+          0.5518228495381892
+        ]
+      },
+      "by_duration": [
+        {
+          "seconds": 32.0,
+          "triggered": {
+            "exceedances": 210,
+            "fraction": 0.21,
+            "wilson_95": [
+              0.18588891937362567,
+              0.23633060054799632
+            ]
+          }
+        },
+        {
+          "seconds": 64.0,
+          "triggered": {
+            "exceedances": 528,
+            "fraction": 0.528,
+            "wilson_95": [
+              0.4970108021953935,
+              0.5587748993294154
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "file": "REFERENCE_AC07.json",
+    "sha256": "bd14b2a8265c7b206577775d80d804d4dda38ab0a238b75dbe127d09a5b860ec",
+    "threshold_delta": 0.0,
+    "differences": []
+  },
+  "passed": true,
+  "elapsed_s": 16.883232499938458
+}

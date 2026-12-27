@@ -1,0 +1,77 @@
+{
+  "schema": "filterbank-control/1.0",
+  "provenance": "simulation",
+  "command": "python -m tools.check_filterbank",
+  "versions": {
+    "python": "3.12.8",
+    "numpy": "2.1.3",
+    "sigpyproc": "2.0.0",
+    "numba": "0.68.1"
+  },
+  "io": {
+    "shape": [
+      8192,
+      16
+    ],
+    "external_input_bits": [
+      8,
+      16,
+      32
+    ],
+    "export_float32": true,
+    "sample_s": 0.0009765625,
+    "foff_mhz": -12.5,
+    "mjd": 60001.25,
+    "dedispersed_rows": 8177,
+    "exact_power": true,
+    "exact_dedispersion": true,
+    "native_phase_time_equal": true,
+    "native_peak_bins": [
+      [
+        31,
+        31
+      ],
+      [
+        31,
+        31
+      ]
+    ]
+  },
+  "ac12": {
+    "rows": 2926674,
+    "input_sha256": "13620f739add8dd1681a92d2dacff92c49e8107d3ee0dc551e55b77225a6f20f",
+    "seed": 26122612,
+    "channels": 256,
+    "turns": 4096,
+    "bins": 256,
+    "dm": 26.0,
+    "time_ticks_per_ms": 25,
+    "ticks_per_period": 17863,
+    "kernel_start_offset": 15732,
+    "undo_phase_bins": 5,
+    "exact_delays": true,
+    "exact_coverage": true,
+    "mask_channels": [
+      73
+    ],
+    "min_coverage_subint": 13,
+    "peak_bin": 76,
+    "halves": [
+      76,
+      76
+    ],
+    "subbands": [
+      76,
+      76
+    ],
+    "relative_l2": {
+      "profile": 7.187317826846208e-10,
+      "phase_time": 2.8434008849133727e-09,
+      "phase_frequency": 9.366630944158796e-09,
+      "halves": 8.635663406647947e-10,
+      "subbands": 8.539383028809273e-10
+    },
+    "tolerance": 1e-06
+  },
+  "pending": "PRESTO, DSPSR et observation en station"
+}

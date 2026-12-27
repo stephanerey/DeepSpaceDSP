@@ -1,0 +1,5 @@
+E2E 20000 220671 11.5 analyses 3
+...E2E A/F/B, spectres et OFF Témoin OFF · critère descriptif non atteint
+.E2E SIGPROC 34 topocentric [10]
+.                                                                    [100%]
+5 passed in 5.24s

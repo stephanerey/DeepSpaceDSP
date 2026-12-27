@@ -1,7 +1,7 @@
 version: "0.2"
 project: "DeepSpaceDSP"
 project_key: "DSP"
-updated_at: "2026-12-26"
+updated_at: "2026-12-27"
 pass_policy:
   enabled: true
   max_lots_per_pass: 3
@@ -10,7 +10,7 @@ pass_policy:
 passes:
   - pass_id: DSP-PASS-001
     title: "Première chaîne de réception et de mesure"
-    status: proposed
+    status: partial
     lots:
       - DSP-RX-001
       - DSP-DSN-002
@@ -40,5 +40,8 @@ passes:
       - "Échec critique non résolu ou changement de périmètre"
       - "Dépendance bloquante sans solution indépendante pour la partie concernée"
     notes:
-      - "Une seule passe proposée. Contrôles ciblés dans chaque lot et recette commune à la fin."
+      - "Démarrage explicitement autorisé pour cette seule passe. Recette groupée locale exécutée, voir docs/work/RECETTE.md."
       - "Les essais matériels indisponibles restent à qualifier et ne bloquent pas les travaux hors ligne."
+      - "2026-12-26T18:37:15+01:00 · 127 tests réussis, validation formelle SR et qualification externe en attente. Aucun enchaînement."
+      - "2026-12-27T09:30:27+01:00 · Reprise manuelle autorisée pour les trois lots de cette passe. Contrôle de reprise conforme."
+      - "2026-12-27T09:55:46+01:00 · 252 tests réussis, 56 fonctions vérifiées localement. A01, D13 et E03 partiels. Huit heures non lancées à la demande du responsable. Validation formelle en attente, pas de passe suivante."

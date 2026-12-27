@@ -1,0 +1,13 @@
+...................................AC01 SHA256 A 1a71c04be2e4c1464f78fa3286198cceef264525e40300085fa1f365db8d5299
+AC01 1 vs 100 files L2 0.0 N 7
+...........AC01 7200s IQ SHA256 eafdb653a434503de98512cde4d415060fbdac820d1d9143fc57cd449ec33643 n 3600 L2 0.0
+.I01 [('A', 40000), ('F', 3932), ('B', 3932)] 20 19
+.....A02 ci16_le ['hello', 'subscribe', 'unsubscribe', 'goodbye']
+.A02 cf32_le ['hello', 'subscribe', 'unsubscribe', 'goodbye']
+............AC01 ripple_dB 0.000181737995248785 rejection_dB 114.0646157733727 delay_samples 34990
+....... [ 67%]
+..........................TRACKING_PROOF {"source": "simulation \u00b7 Pointing v1 fragment\u00e9, rupture, changement de cible, rejeu", "fs_hz": 1024, "samples": {"A": 6784, "F": 6784, "B": 2560}, "last_corrected_end_exclusive": "6656", "final_useful_s": 1.5, "last_residual_hz": 0.0, "replay_relative_l2": 0.0, "transitions": [{"sample": "0", "revision": 1, "state": "suspended", "target": "Test", "reason": "En attente de deux points dat\u00e9s"}, {"sample": "512", "revision": 1, "state": "tracking", "target": "Test", "reason": null}, {"sample": "4224", "revision": 1, "state": "suspended", "target": "Test", "reason": "Mod\u00e8le expir\u00e9"}, {"sample": "5120", "revision": 2, "state": "suspended", "target": "\u00c9cho", "reason": "En attente de deux points dat\u00e9s"}, {"sample": "5632", "revision": 2, "state": "tracking", "target": "\u00c9cho", "reason": null}]}
+.AC03 phase 1 max_abs 5.342880577287191e-15
+.AC03 phase 4 max_abs 5.236916495980212e-15
+.......                                      [100%]
+107 passed in 11.71s

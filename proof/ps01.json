@@ -1,0 +1,49 @@
+{
+  "period_s": 0.125,
+  "dm": 26.0,
+  "pdot": 1e-08,
+  "phase0": 0.25,
+  "frame": "topocentric",
+  "name": "SIM-PS01",
+  "site": "SIM-PS01",
+  "position": "ICRS 120.5° -12.25°",
+  "epoch_mjd": 61000.25,
+  "valid_mjd": [
+    61000.125,
+    61000.375
+  ],
+  "provenance": "Injection de contrôle PS01, coordonnées et site fictifs",
+  "phase_reference_mhz": 1500.0,
+  "catalog_sha256": "64452d547ed1c46ba48a348c5f0778e850b60589a50820e55e6abc30ee8c9cc5",
+  "synthetic": true,
+  "phase": "topocentric",
+  "time_scale": "UTC",
+  "site_origin": "data",
+  "utc_origin": "data",
+  "first_mjd": 61000.25,
+  "first_phase": 0.25,
+  "last_phase": 0.2418598405589023,
+  "apparent_period_s": 0.125,
+  "last_period_s": 0.12500031999023437,
+  "reference_mhz": 1500.0,
+  "phase_delay_s": 0.0,
+  "utc_uncertainty_s": 1e-06,
+  "mjd_resolution_s": 6.28642737865448e-07,
+  "timing_error_turns": 8e-06,
+  "qualification": "Simulation · SIM-PS01 · SIM-PS01 · phase topocentrique prédite 0.250000 tour au premier centre · incertitude UTC 1e-06 s",
+  "check": "PS01",
+  "rows": 32768,
+  "duration_s": 32.0,
+  "clock_origin_s": 7.03125,
+  "maximum_quadrature_error_turns": 9.094947017729282e-13,
+  "profile_peak_bin": 12,
+  "bins": 32,
+  "halves_peak_bins": [
+    12,
+    12
+  ],
+  "subbands_peak_bins": [
+    12,
+    12
+  ]
+}

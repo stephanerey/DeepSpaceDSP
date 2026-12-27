@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="498" viewBox="0 0 1000 498">
+<title>AC07 • Probabilité de détection par recherche complète</title>
+<desc>Simulation de 1 000 injections par niveau avec intervalles de Wilson à 95 %.</desc>
+<rect width="1000" height="498" fill="#071522"/>
+<g font-family="Segoe UI, sans-serif" fill="#dceaf4">
+<text x="32" y="40" text-anchor="start" font-size="25" fill="#dceaf4">Détection et récupération du couple fréquence–pente</text>
+<text x="32" y="68" text-anchor="start" font-size="14" fill="#a9c0d3">SIMULATION    /    AC07    •    330 hypothèses    •    1 000 injections par niveau    •    Intervalles de Wilson à 95 %</text>
+<path d="M33,99 h28" stroke="#39d5e4" stroke-width="3"/>
+<text x="71" y="104" text-anchor="start" font-size="14" fill="#39d5e4">Seuil dépassé</text>
+<path d="M233,99 h28" stroke="#ffcc78" stroke-width="3"/>
+<text x="271" y="104" text-anchor="start" font-size="14" fill="#ffcc78">Seuil dépassé et couple exact</text>
+<text x="963" y="104" text-anchor="end" font-size="14" fill="#a9c0d3">Probabilité (%)</text>
+<text x="76" y="151" text-anchor="start" font-size="17" fill="#dceaf4">Tous les niveaux</text>
+<path d="M76,414.0 H494" stroke="#29465d" stroke-width="1"/>
+<text x="66" y="419.0" text-anchor="end" font-size="13" fill="#a9c0d3">0 %</text>
+<path d="M76,374.0 H494" stroke="#29465d" stroke-width="1"/>
+<text x="66" y="379.0" text-anchor="end" font-size="13" fill="#a9c0d3">10 %</text>
+<path d="M76,334.0 H494" stroke="#29465d" stroke-width="1"/>
+<text x="66" y="339.0" text-anchor="end" font-size="13" fill="#a9c0d3">20 %</text>
+<path d="M76,294.0 H494" stroke="#29465d" stroke-width="1"/>
+<text x="66" y="299.0" text-anchor="end" font-size="13" fill="#a9c0d3">30 %</text>
+<path d="M76,254.0 H494" stroke="#29465d" stroke-width="1"/>
+<text x="66" y="259.0" text-anchor="end" font-size="13" fill="#a9c0d3">40 %</text>
+<path d="M76,214.0 H494" stroke="#29465d" stroke-width="1"/>
+<text x="66" y="219.0" text-anchor="end" font-size="13" fill="#a9c0d3">50 %</text>
+<path d="M76,174.0 H494" stroke="#29465d" stroke-width="1"/>
+<text x="66" y="179.0" text-anchor="end" font-size="13" fill="#a9c0d3">60 %</text>
+<text x="96.0" y="437" text-anchor="middle" font-size="14" fill="#dceaf4">−12</text>
+<text x="222.0" y="437" text-anchor="middle" font-size="14" fill="#dceaf4">−8</text>
+<text x="348.0" y="437" text-anchor="middle" font-size="14" fill="#dceaf4">−4</text>
+<text x="474.0" y="437" text-anchor="middle" font-size="14" fill="#dceaf4">0</text>
+<path d="M87.0,413.59168644754453 h8 m-4,0 V410.48679437859874 m-4,0 h8" stroke="#39d5e4" stroke-width="1.8" fill="none"/>
+<circle cx="91.0" cy="412.8" r="3.5" fill="#39d5e4"/>
+<path d="M213.0,411.8236982217883 h8 m-4,0 V406.6762124518741 m-4,0 h8" stroke="#39d5e4" stroke-width="1.8" fill="none"/>
+<circle cx="217.0" cy="410.0" r="3.5" fill="#39d5e4"/>
+<path d="M339.0,406.87842471935346 h8 m-4,0 V398.870468462924 m-4,0 h8" stroke="#39d5e4" stroke-width="1.8" fill="none"/>
+<circle cx="343.0" cy="403.6" r="3.5" fill="#39d5e4"/>
+<path d="M465.0,206.78783832178496 h8 m-4,0 V182.16217061084876 m-4,0 h8" stroke="#39d5e4" stroke-width="1.8" fill="none"/>
+<circle cx="469.0" cy="194.39999999999998" r="3.5" fill="#39d5e4"/>
+<polyline points="91.0,412.8 217.0,410.0 343.0,403.6 469.0,194.39999999999998" fill="none" stroke="#39d5e4" stroke-width="2"/>
+<path d="M97.0,414.0 h8 m-4,0 V412.46929660577797 m-4,0 h8" stroke="#ffcc78" stroke-width="1.8" fill="none"/>
+<circle cx="101.0" cy="414.0" r="3.5" fill="#ffcc78"/>
+<path d="M223.0,413.9293814517496 h8 m-4,0 V411.7429765608168 m-4,0 h8" stroke="#ffcc78" stroke-width="1.8" fill="none"/>
+<circle cx="227.0" cy="413.6" r="3.5" fill="#ffcc78"/>
+<path d="M349.0,411.2489408774386 h8 m-4,0 V405.6570926098007 m-4,0 h8" stroke="#ffcc78" stroke-width="1.8" fill="none"/>
+<circle cx="353.0" cy="409.2" r="3.5" fill="#ffcc78"/>
+<path d="M475.0,217.99342935783292 h8 m-4,0 V193.27086018472434 m-4,0 h8" stroke="#ffcc78" stroke-width="1.8" fill="none"/>
+<circle cx="479.0" cy="205.6" r="3.5" fill="#ffcc78"/>
+<polyline points="101.0,414.0 227.0,413.6 353.0,409.2 479.0,205.6" fill="none" stroke="#ffcc78" stroke-width="2"/>
+<text x="285.0" y="471" text-anchor="middle" font-size="14" fill="#a9c0d3">S/B injecté par bin (dB)</text>
+<text x="586" y="151" text-anchor="start" font-size="17" fill="#dceaf4">Détail des signaux faibles</text>
+<path d="M586,414.0 H958" stroke="#29465d" stroke-width="1"/>
+<text x="576" y="419.0" text-anchor="end" font-size="13" fill="#a9c0d3">0 %</text>
+<path d="M586,354.0 H958" stroke="#29465d" stroke-width="1"/>
+<text x="576" y="359.0" text-anchor="end" font-size="13" fill="#a9c0d3">1 %</text>
+<path d="M586,294.0 H958" stroke="#29465d" stroke-width="1"/>
+<text x="576" y="299.0" text-anchor="end" font-size="13" fill="#a9c0d3">2 %</text>
+<path d="M586,234.0 H958" stroke="#29465d" stroke-width="1"/>
+<text x="576" y="239.0" text-anchor="end" font-size="13" fill="#a9c0d3">3 %</text>
+<path d="M586,174.0 H958" stroke="#29465d" stroke-width="1"/>
+<text x="576" y="179.0" text-anchor="end" font-size="13" fill="#a9c0d3">4 %</text>
+<text x="606.0" y="437" text-anchor="middle" font-size="14" fill="#dceaf4">−12</text>
+<text x="772.0" y="437" text-anchor="middle" font-size="14" fill="#dceaf4">−8</text>
+<text x="938.0" y="437" text-anchor="middle" font-size="14" fill="#dceaf4">−4</text>
+<path d="M597.0,407.87529671316827 h8 m-4,0 V361.30191567898095 m-4,0 h8" stroke="#39d5e4" stroke-width="1.8" fill="none"/>
+<circle cx="601.0" cy="396.0" r="3.5" fill="#39d5e4"/>
+<path d="M763.0,381.3554733268245 h8 m-4,0 V304.1431867781114 m-4,0 h8" stroke="#39d5e4" stroke-width="1.8" fill="none"/>
+<circle cx="767.0" cy="354.0" r="3.5" fill="#39d5e4"/>
+<path d="M929.0,307.17637079030203 h8 m-4,0 V187.05702694386048 m-4,0 h8" stroke="#39d5e4" stroke-width="1.8" fill="none"/>
+<circle cx="933.0" cy="258.0" r="3.5" fill="#39d5e4"/>
+<polyline points="601.0,396.0 767.0,354.0 933.0,258.0" fill="none" stroke="#39d5e4" stroke-width="2"/>
+<path d="M607.0,414.0 h8 m-4,0 V391.03944908666926 m-4,0 h8" stroke="#ffcc78" stroke-width="1.8" fill="none"/>
+<circle cx="611.0" cy="414.0" r="3.5" fill="#ffcc78"/>
+<path d="M773.0,412.94072177624355 h8 m-4,0 V380.1446484122524 m-4,0 h8" stroke="#ffcc78" stroke-width="1.8" fill="none"/>
+<circle cx="777.0" cy="408.0" r="3.5" fill="#ffcc78"/>
+<path d="M939.0,372.7341131615789 h8 m-4,0 V288.8563891470103 m-4,0 h8" stroke="#ffcc78" stroke-width="1.8" fill="none"/>
+<circle cx="943.0" cy="342.0" r="3.5" fill="#ffcc78"/>
+<polyline points="611.0,414.0 777.0,408.0 943.0,342.0" fill="none" stroke="#ffcc78" stroke-width="2"/>
+<text x="772.0" y="471" text-anchor="middle" font-size="14" fill="#a9c0d3">S/B injecté par bin (dB)</text>
+</g></svg>

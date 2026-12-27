@@ -1,7 +1,7 @@
 version: "0.4"
 project: "DeepSpaceDSP"
 project_key: "DSP"
-updated_at: "2026-12-26"
+updated_at: "2026-12-27"
 autonomy_policy:
   max_lots_per_session: 3
   max_repair_attempts_per_lot: 2
@@ -9,19 +9,19 @@ autonomy_policy:
 autonomy_run:
   enabled: false
   approved_by_user_at: null
-  note: "PRD 1.0 finalisé pour revue. Exécution non lancée. Les 59 exigences retenues sont reliées à la recette."
+  note: "Lancement explicite de DSP-PASS-001 uniquement, consigné le 2026-12-26T18:07:40.3121721+01:00. Autonomie générale désactivée."
 lots:
   - lot_id: DSP-RX-001
     title: "Réception et relecture"
-    status: proposed
+    status: partial
     objective: "Obtenir une session IQ horodatée avec deux vues A/B, client Antrack et captures reproductibles."
     depends_on: []
     validated_request_ids: ["A01", "A02", "A03", "A04", "A06", "A07", "A08", "A09", "F01", "F02", "F03", "V01", "V02", "V03", "V04", "V05", "V06", "V08", "I01", "I02", "I03", "I04", "I05", "D01", "D02", "D03", "E01", "E02", "E03", "E04"]
     design_evidence:
-      status: pending
+      status: documented
       code_read_required: true
-      candidate_files: []
-      confirmed_files_read: []
+      candidate_files: ["deepspace/model.py", "deepspace/dsp.py", "deepspace/pipeline.py", "deepspace/views.py", "deepspace/storage.py", "deepspace/formats.py", "deepspace/telemetry.py", "deepspace/live.py", "deepspace/aim.py", "deepspace/tracking.py", "deepspace/axes.py", "deepspace/displays.py", "deepspace/products.py", "deepspace/observing.py", "deepspace/soapy_native.py", "deepspace/adapters.py", "deepspace/gui.py"]
+      confirmed_files_read: ["deepspace/model.py", "deepspace/dsp.py", "deepspace/pipeline.py", "deepspace/views.py", "deepspace/storage.py", "deepspace/formats.py", "deepspace/telemetry.py", "deepspace/live.py", "deepspace/aim.py", "deepspace/tracking.py", "deepspace/axes.py", "deepspace/displays.py", "deepspace/products.py", "deepspace/observing.py", "deepspace/soapy_native.py", "deepspace/adapters.py", "deepspace/gui.py"]
     required_sources:
       - "docs/product/PRD.md"
       - "docs/specs/FONCTIONNALITES.md"
@@ -32,22 +32,22 @@ lots:
       - "Ouvrir les IQ sélectionnés depuis les deux vues, en simulation et en relecture."
     verification_commands:
       - "python -m pytest -q tests/rx"
-    verification_note: "Commande cible de la future implémentation. Voir les critères et les preuves dans le PRD 1.0. Aucun test produit exécuté."
+    verification_note: "107 tests RX réussis (proof/rx.txt). A01 sans pilote physique, E03 limité au banc court sur consigne explicite. Contrôle SR en attente."
     stop_conditions:
       - "Rupture de continuité ou de traçabilité sans correction validée"
       - "Décision de produit indispensable pour la partie touchée"
       - "Périmètre modifié ou échec critique non résolu"
   - lot_id: DSP-DSN-002
     title: "Recherche et validation des porteuses"
-    status: proposed
+    status: partial
     objective: "Retrouver après intégration une porteuse sans verrouillage préalable et valider les candidats."
     depends_on: ["DSP-RX-001"]
     validated_request_ids: ["F04", "V07", "I06", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "D11", "D13", "C01", "C02", "M01", "M02", "M03"]
     design_evidence:
-      status: pending
+      status: documented
       code_read_required: true
-      candidate_files: []
-      confirmed_files_read: []
+      candidate_files: ["deepspace/dsp.py", "deepspace/model.py", "deepspace/scenario.py", "deepspace/storage.py", "deepspace/gui.py", "deepspace/search.py", "deepspace/integration.py", "deepspace/qualification.py", "deepspace/candidate.py", "deepspace/research_ui.py", "deepspace/controls.py", "deepspace/history_plot.py", "deepspace/recovery.py"]
+      confirmed_files_read: ["deepspace/dsp.py", "deepspace/model.py", "deepspace/scenario.py", "deepspace/storage.py", "deepspace/gui.py", "deepspace/search.py", "deepspace/integration.py", "deepspace/qualification.py", "deepspace/candidate.py", "deepspace/research_ui.py", "deepspace/controls.py", "deepspace/history_plot.py", "deepspace/recovery.py"]
     required_sources:
       - "docs/product/PRD.md"
       - "docs/specs/FONCTIONNALITES.md"
@@ -58,22 +58,22 @@ lots:
       - "Justifier les mesures, le taux de fausses alarmes et la reprise de calcul."
     verification_commands:
       - "python -m pytest -q tests/dsn"
-    verification_note: "Commande cible de la future implémentation. Voir les critères et les preuves dans le PRD 1.0. Aucun test produit exécuté."
+    verification_note: "68 tests DSN réussis (proof/dsn.txt). Témoin OFF et profils simulés vérifiés, acquisition réelle de ciel froid requise pour D13."
     stop_conditions:
       - "Rupture de continuité ou de traçabilité sans correction validée"
       - "Décision de produit indispensable pour la partie touchée"
       - "Périmètre modifié ou échec critique non résolu"
   - lot_id: DSP-ASTRO-003
     title: "Radioastronomie et mesures EME"
-    status: proposed
+    status: partial
     objective: "Exploiter la voie large bande pour la radiométrie, les raies, les échos et le repliement de pulsars connus."
     depends_on: ["DSP-RX-001","DSP-DSN-002"]
     validated_request_ids: ["M04", "M05", "M06", "M07", "M08", "M09", "M10", "PS01", "PS02", "PS03", "PS04", "PS05"]
     design_evidence:
-      status: pending
+      status: documented
       code_read_required: true
-      candidate_files: []
-      confirmed_files_read: []
+      candidate_files: ["deepspace/model.py", "deepspace/dsp.py", "deepspace/storage.py", "deepspace/gui.py", "deepspace/research_ui.py", "deepspace/filterbank.py", "deepspace/pulsar.py", "deepspace/spectroscopy.py", "deepspace/continuum.py", "deepspace/astro_ui.py", "deepspace/ephemeris.py", "deepspace/folding.py", "deepspace/folding_ui.py", "deepspace/echoes.py", "deepspace/echo_ui.py"]
+      confirmed_files_read: ["deepspace/model.py", "deepspace/dsp.py", "deepspace/storage.py", "deepspace/gui.py", "deepspace/research_ui.py", "deepspace/filterbank.py", "deepspace/pulsar.py", "deepspace/spectroscopy.py", "deepspace/continuum.py", "deepspace/astro_ui.py", "deepspace/ephemeris.py", "deepspace/folding.py", "deepspace/folding_ui.py", "deepspace/echoes.py", "deepspace/echo_ui.py"]
     required_sources:
       - "docs/product/PRD.md"
       - "docs/specs/FONCTIONNALITES.md"
@@ -84,7 +84,7 @@ lots:
       - "Valider le repliement sur des données distinctes et contrôler les sous-bandes."
     verification_commands:
       - "python -m pytest -q tests/astro"
-    verification_note: "Commande cible de la future implémentation. Voir les critères et les preuves dans le PRD 1.0. Aucun test produit exécuté."
+    verification_note: "72 tests ASTRO réussis (proof/astro.txt). Contrôle indépendant sigpyproc. Qualification de site, comparaison PRESTO/DSPSR et validation formelle en attente."
     stop_conditions:
       - "Rupture de continuité ou de traçabilité sans correction validée"
       - "Décision de produit indispensable pour la partie touchée"

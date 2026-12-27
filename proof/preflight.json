@@ -1,0 +1,132 @@
+{
+  "base": "02fc7aba8dd724f169ff02a31a754c583447d7ee",
+  "path": "E:\\Radio\\DeepSpaceDSP",
+  "python": "3.12.8",
+  "bits": 64,
+  "os": "Windows-11-10.0.26300-SP0",
+  "free_bytes": 761393942528,
+  "versions": {
+    "numpy": "2.1.3",
+    "scipy": "1.15.2",
+    "pyqt5": "5.15.11",
+    "pyqtgraph": "0.13.7",
+    "pytest": "8.4.2",
+    "psutil": "7.1.3",
+    "pyyaml": "6.0.3"
+  },
+  "SoapySDR": false,
+  "soapy_native": {
+    "loaded": true,
+    "abi": "0.8",
+    "version": "0.8.1-PothosSDR-2021.07.25-vc16-x64",
+    "device_opened": false
+  },
+  "checks": {
+    "docs/codex/SR_LOTS.yaml": {
+      "base": "43cd17c379bbf357b320f6e9ea6f6ae3f43d3715948072273425798c14c0a914",
+      "actual": "0b6a2de36d71ec70da522af3ef5d4134ac4dfbe5c8c8ee033dd48098373e5e31",
+      "updated": true
+    },
+    "docs/codex/SR_PASSES.yaml": {
+      "base": "c1c29c22371f167a430cedd284fb7ceee4fa17a3a6261324d42d90f7ca5c87bd",
+      "actual": "050c31653c7aa53586e71fb04b00b8627b13f244e987a7ca00db00224878242d",
+      "updated": true
+    },
+    "docs/examples/cas_01/A-0001.sigmf-data": {
+      "base": "1ab62bf25f813e2352d4247777a5c132051a8f3ae9f994b907eef65bd093d49a",
+      "actual": "1ab62bf25f813e2352d4247777a5c132051a8f3ae9f994b907eef65bd093d49a",
+      "updated": false
+    },
+    "docs/examples/cas_01/A-0001.sigmf-meta": {
+      "base": "9ea8c4b9e40024667feb646425783c1e99ecd4acdcc576c55e3c5d020aaad8a3",
+      "actual": "9ea8c4b9e40024667feb646425783c1e99ecd4acdcc576c55e3c5d020aaad8a3",
+      "updated": false
+    },
+    "docs/examples/cas_01/analyses/CONF-A/analysis.json": {
+      "base": "ce04dbd2e74f5d7102b500fed6e0487a850e07d86565d7c578e07c39091aa1c0",
+      "actual": "ce04dbd2e74f5d7102b500fed6e0487a850e07d86565d7c578e07c39091aa1c0",
+      "updated": false
+    },
+    "docs/examples/cas_01/events.jsonl": {
+      "base": "182202a3ee649477ddefb436494fb73ab06ee113b1310a6678a8bda880dcebdb",
+      "actual": "182202a3ee649477ddefb436494fb73ab06ee113b1310a6678a8bda880dcebdb",
+      "updated": false
+    },
+    "docs/examples/cas_01/parts.jsonl": {
+      "base": "892cacfd0fb79a4ff6407d569bf0257334dff0349489ee5b5000eb92b6fbe791",
+      "actual": "892cacfd0fb79a4ff6407d569bf0257334dff0349489ee5b5000eb92b6fbe791",
+      "updated": false
+    },
+    "docs/examples/cas_01/results/RES-A/measurement.json": {
+      "base": "729199b52f7c739da5a3c742f4e125ab3b49e528e6f89eb4ed543d753ef30baa",
+      "actual": "729199b52f7c739da5a3c742f4e125ab3b49e528e6f89eb4ed543d753ef30baa",
+      "updated": false
+    },
+    "docs/examples/cas_01/session.json": {
+      "base": "ef3bb1c908cbefc7156bad4f7d2df20421fa53d6e1be9da5e593cc874066a51e",
+      "actual": "ef3bb1c908cbefc7156bad4f7d2df20421fa53d6e1be9da5e593cc874066a51e",
+      "updated": false
+    },
+    "docs/examples/LECTURE.md": {
+      "base": "650893f3bdec4d972aabf3790a80e89b746b5f6d488d2e6bf3d2d58c5f2acfb2",
+      "actual": "650893f3bdec4d972aabf3790a80e89b746b5f6d488d2e6bf3d2d58c5f2acfb2",
+      "updated": false
+    },
+    "docs/examples/ReferenceEvent.json": {
+      "base": "7ded2b94e6a79a7d015dc63d838b3354e1f489c050025a0b6343e47606a4cdca",
+      "actual": "7ded2b94e6a79a7d015dc63d838b3354e1f489c050025a0b6343e47606a4cdca",
+      "updated": false
+    },
+    "docs/product/PRD.md": {
+      "base": "1ee479ecc4beca37b292100ea8f5286a737185166a652606de59ae63a9583145",
+      "actual": "1ee479ecc4beca37b292100ea8f5286a737185166a652606de59ae63a9583145",
+      "updated": false
+    },
+    "docs/reference/LOGICIELS.md": {
+      "base": "ab5d1a1172019897e25df4211d87c054f74bc1e6fc5639eee348a747e4e3d0e9",
+      "actual": "ab5d1a1172019897e25df4211d87c054f74bc1e6fc5639eee348a747e4e3d0e9",
+      "updated": false
+    },
+    "docs/specs/FONCTIONNALITES.md": {
+      "base": "b860a13a9e6388976c89a393d6be8eb531ff499c00d65b04191dd21512e2a7a1",
+      "actual": "b860a13a9e6388976c89a393d6be8eb531ff499c00d65b04191dd21512e2a7a1",
+      "updated": false
+    },
+    "docs/START_HERE.md": {
+      "base": "df4fb374a0dec88f3415ded73336b5bfa7e1499aa63f6c809be3cb65d1e6f050",
+      "actual": "df4fb374a0dec88f3415ded73336b5bfa7e1499aa63f6c809be3cb65d1e6f050",
+      "updated": false
+    },
+    "docs/verification/ACCEPTANCE.md": {
+      "base": "d1c24df199e165b8fc5c4a4f6f725405d9fbe6462a54841fa763b9e7aaaf9606",
+      "actual": "d1c24df199e165b8fc5c4a4f6f725405d9fbe6462a54841fa763b9e7aaaf9606",
+      "updated": false
+    },
+    "docs/verification/MATRICE.csv": {
+      "base": "d0bffd9d1b6b4d65387532281222f375cefed19c131ada8c38769af5f4fc7642",
+      "actual": "d0bffd9d1b6b4d65387532281222f375cefed19c131ada8c38769af5f4fc7642",
+      "updated": false
+    },
+    "docs/verification/REFERENCE_AC07.json": {
+      "base": "bd14b2a8265c7b206577775d80d804d4dda38ab0a238b75dbe127d09a5b860ec",
+      "actual": "bd14b2a8265c7b206577775d80d804d4dda38ab0a238b75dbe127d09a5b860ec",
+      "updated": false
+    },
+    "docs/verification/REFERENCE_DSN.json": {
+      "base": "9c65943252a65e32bf9b976016e15643423a3f0a7836a2e5c27bfe4771c50f3d",
+      "actual": "9c65943252a65e32bf9b976016e15643423a3f0a7836a2e5c27bfe4771c50f3d",
+      "updated": false
+    },
+    "docs/work/CURRENT_STATE.md": {
+      "base": "af4bec019111170e2e0cd14d6aa365629856b0d46b964790e8c69e261b2237c1",
+      "actual": "01ed0c5545a1a32c2b1ab3cd88bcc840cc63bc68c572b0a01dd208b0042c20dc",
+      "updated": true
+    }
+  },
+  "git_reference_verified": true,
+  "lots": {
+    "DSP-RX-001": 30,
+    "DSP-DSN-002": 17,
+    "DSP-ASTRO-003": 12
+  }
+}

@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="505" viewBox="0 0 1050 505">
+<title>D13 • Récupération sur des copies de témoins</title>
+<rect width="100%" height="100%" fill="#071522"/>
+<g font-family="Segoe UI, sans-serif" fill="#dceaf4">
+<text x="32" y="38" text-anchor="start" font-size="23" fill="#dceaf4">D13    /    SIMULATION    •    Injection et récupération</text>
+<text x="32" y="65" text-anchor="start" font-size="14" fill="#ffcc78">Profil non qualifié • résultat descriptif   ·   128 essais par niveau   ·   Wilson à 95 %   ·   seuil global 7.9314</text>
+<text x="34" y="100" text-anchor="start" font-size="15" fill="#ddcbff">●  Deux durées</text>
+<text x="184" y="100" text-anchor="start" font-size="15" fill="#42d5dc">●  32 s</text>
+<text x="334" y="100" text-anchor="start" font-size="15" fill="#ffc378">●  64 s</text>
+<text x="1014" y="100" text-anchor="end" font-size="14" fill="#dceaf4">Fausses alarmes   10 / 512</text>
+<text x="70.0" y="145" text-anchor="start" font-size="17" fill="#dceaf4">Seuil dépassé</text>
+<path d="M70.0,418.0 H489.0" stroke="#29465d"/>
+<text x="62.0" y="423.0" text-anchor="end" font-size="12" fill="#abc2d7">0 %</text>
+<path d="M70.0,369.0 H489.0" stroke="#29465d"/>
+<text x="62.0" y="374.0" text-anchor="end" font-size="12" fill="#abc2d7">20 %</text>
+<path d="M70.0,320.0 H489.0" stroke="#29465d"/>
+<text x="62.0" y="325.0" text-anchor="end" font-size="12" fill="#abc2d7">40 %</text>
+<path d="M70.0,271.0 H489.0" stroke="#29465d"/>
+<text x="62.0" y="276.0" text-anchor="end" font-size="12" fill="#abc2d7">60 %</text>
+<path d="M70.0,222.0 H489.0" stroke="#29465d"/>
+<text x="62.0" y="227.0" text-anchor="end" font-size="12" fill="#abc2d7">80 %</text>
+<path d="M70.0,172.99999999999997 H489.0" stroke="#29465d"/>
+<text x="62.0" y="177.99999999999997" text-anchor="end" font-size="12" fill="#abc2d7">100 %</text>
+<text x="88.0" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-15</text>
+<text x="164.6" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-11</text>
+<text x="241.2" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-7</text>
+<text x="317.79999999999995" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-3</text>
+<text x="394.4" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">1</text>
+<text x="471.0" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">5</text>
+<path d="M79.0,416.0394079827949 h6 m-3,0 V401.6722824623991 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="82.0" cy="412.2578125" r="3" fill="#ddcbff"/>
+<path d="M155.6,416.0394079827949 h6 m-3,0 V401.6722824623991 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="158.6" cy="412.2578125" r="3" fill="#ddcbff"/>
+<path d="M232.2,410.15830320471 h6 m-3,0 V388.9704617941566 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="235.2" cy="402.6875" r="3" fill="#ddcbff"/>
+<path d="M308.79999999999995,336.5493810850897 h6 m-3,0 V295.3330548968305 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="311.79999999999995" cy="316.5546875" r="3" fill="#ddcbff"/>
+<path d="M385.4,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="388.4" cy="173.0" r="3" fill="#ddcbff"/>
+<path d="M462.0,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="465.0" cy="173.0" r="3" fill="#ddcbff"/>
+<polyline points="82.0,412.2578125 158.6,412.2578125 235.2,402.6875 311.79999999999995,316.5546875 388.4,173.0 465.0,173.0" fill="none" stroke="#ddcbff" stroke-width="1.6"/>
+<path d="M85.0,417.6617941862458 h6 m-3,0 V407.4830664374792 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="88.0" cy="416.0859375" r="3" fill="#42d5dc"/>
+<path d="M161.6,417.6617941862458 h6 m-3,0 V407.4830664374792 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="164.6" cy="416.0859375" r="3" fill="#42d5dc"/>
+<path d="M238.2,417.6617941862458 h6 m-3,0 V407.4830664374792 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="241.2" cy="416.0859375" r="3" fill="#42d5dc"/>
+<path d="M314.79999999999995,391.07858746749764 h6 m-3,0 V359.7345713709178 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="317.79999999999995" cy="377.8046875" r="3" fill="#42d5dc"/>
+<path d="M391.4,229.11678681009778 h6 m-3,0 V198.3534692622213 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="394.4" cy="211.28125" r="3" fill="#42d5dc"/>
+<path d="M468.0,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="471.0" cy="173.0" r="3" fill="#42d5dc"/>
+<polyline points="88.0,416.0859375 164.6,416.0859375 241.2,416.0859375 317.79999999999995,377.8046875 394.4,211.28125 471.0,173.0" fill="none" stroke="#42d5dc" stroke-width="1.6"/>
+<path d="M91.0,416.9476148210147 h6 m-3,0 V404.48066071344476 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="94.0" cy="414.171875" r="3" fill="#ffc378"/>
+<path d="M167.6,416.9476148210147 h6 m-3,0 V404.48066071344476 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="170.6" cy="414.171875" r="3" fill="#ffc378"/>
+<path d="M244.2,411.4486506615701 h6 m-3,0 V391.39669942656195 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="247.2" cy="404.6015625" r="3" fill="#ffc378"/>
+<path d="M320.79999999999995,338.3497596239118 h6 m-3,0 V297.2492614472739 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="323.79999999999995" cy="318.46875" r="3" fill="#ffc378"/>
+<path d="M397.4,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="400.4" cy="173.0" r="3" fill="#ffc378"/>
+<path d="M474.0,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="477.0" cy="173.0" r="3" fill="#ffc378"/>
+<polyline points="94.0,414.171875 170.6,414.171875 247.2,404.6015625 323.79999999999995,318.46875 400.4,173.0 477.0,173.0" fill="none" stroke="#ffc378" stroke-width="1.6"/>
+<text x="279.5" y="478" text-anchor="middle" font-size="14" fill="#abc2d7">C/N₀ injecté par niveau (dB-Hz)</text>
+<text x="595.0" y="145" text-anchor="start" font-size="17" fill="#dceaf4">Seuil dépassé et couple exact</text>
+<path d="M595.0,418.0 H1014.0" stroke="#29465d"/>
+<text x="587.0" y="423.0" text-anchor="end" font-size="12" fill="#abc2d7">0 %</text>
+<path d="M595.0,369.0 H1014.0" stroke="#29465d"/>
+<text x="587.0" y="374.0" text-anchor="end" font-size="12" fill="#abc2d7">20 %</text>
+<path d="M595.0,320.0 H1014.0" stroke="#29465d"/>
+<text x="587.0" y="325.0" text-anchor="end" font-size="12" fill="#abc2d7">40 %</text>
+<path d="M595.0,271.0 H1014.0" stroke="#29465d"/>
+<text x="587.0" y="276.0" text-anchor="end" font-size="12" fill="#abc2d7">60 %</text>
+<path d="M595.0,222.0 H1014.0" stroke="#29465d"/>
+<text x="587.0" y="227.0" text-anchor="end" font-size="12" fill="#abc2d7">80 %</text>
+<path d="M595.0,172.99999999999997 H1014.0" stroke="#29465d"/>
+<text x="587.0" y="177.99999999999997" text-anchor="end" font-size="12" fill="#abc2d7">100 %</text>
+<text x="613.0" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-15</text>
+<text x="689.6" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-11</text>
+<text x="766.2" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-7</text>
+<text x="842.8" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">-3</text>
+<text x="919.4" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">1</text>
+<text x="996.0" y="443" text-anchor="middle" font-size="12" fill="#dceaf4">5</text>
+<path d="M604.0,417.6617941862458 h6 m-3,0 V407.4830664374792 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="607.0" cy="416.0859375" r="3" fill="#ddcbff"/>
+<path d="M680.6,417.6617941862458 h6 m-3,0 V407.4830664374792 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="683.6" cy="416.0859375" r="3" fill="#ddcbff"/>
+<path d="M757.2,413.8843403545381 h6 m-3,0 V396.39417991212497 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="760.2" cy="408.4296875" r="3" fill="#ddcbff"/>
+<path d="M833.8,347.2722861053555 h6 m-3,0 V306.9096604121576 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="836.8" cy="328.0390625" r="3" fill="#ddcbff"/>
+<path d="M910.4,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="913.4" cy="173.0" r="3" fill="#ddcbff"/>
+<path d="M987.0,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ddcbff" stroke-width="1.5" fill="none"/>
+<circle cx="990.0" cy="173.0" r="3" fill="#ddcbff"/>
+<polyline points="607.0,416.0859375 683.6,416.0859375 760.2,408.4296875 836.8,328.0390625 913.4,173.0 990.0,173.0" fill="none" stroke="#ddcbff" stroke-width="1.6"/>
+<path d="M610.0,418.0 h6 m-3,0 V410.8614457129904 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="613.0" cy="418.0" r="3" fill="#42d5dc"/>
+<path d="M686.6,418.0 h6 m-3,0 V410.8614457129904 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="689.6" cy="418.0" r="3" fill="#42d5dc"/>
+<path d="M763.2,418.0 h6 m-3,0 V410.8614457129904 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="766.2" cy="418.0" r="3" fill="#42d5dc"/>
+<path d="M839.8,403.221931061924 h6 m-3,0 V377.3239084906153 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="842.8" cy="393.1171875" r="3" fill="#42d5dc"/>
+<path d="M916.4,241.84320803361084 h6 m-3,0 V207.92655857430105 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="919.4" cy="222.765625" r="3" fill="#42d5dc"/>
+<path d="M993.0,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#42d5dc" stroke-width="1.5" fill="none"/>
+<circle cx="996.0" cy="173.0" r="3" fill="#42d5dc"/>
+<polyline points="613.0,418.0 689.6,418.0 766.2,418.0 842.8,393.1171875 919.4,222.765625 996.0,173.0" fill="none" stroke="#42d5dc" stroke-width="1.6"/>
+<path d="M616.0,417.6617941862458 h6 m-3,0 V407.4830664374792 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="619.0" cy="416.0859375" r="3" fill="#ffc378"/>
+<path d="M692.6,417.6617941862458 h6 m-3,0 V407.4830664374792 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="695.6" cy="416.0859375" r="3" fill="#ffc378"/>
+<path d="M769.2,413.8843403545381 h6 m-3,0 V396.39417991212497 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="772.2" cy="408.4296875" r="3" fill="#ffc378"/>
+<path d="M845.8,345.49854871076593 h6 m-3,0 V304.9668127174817 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="848.8" cy="326.125" r="3" fill="#ffc378"/>
+<path d="M922.4,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="925.4" cy="173.0" r="3" fill="#ffc378"/>
+<path d="M999.0,180.13855428700955 h6 m-3,0 V173.0 m-3,0 h6" stroke="#ffc378" stroke-width="1.5" fill="none"/>
+<circle cx="1002.0" cy="173.0" r="3" fill="#ffc378"/>
+<polyline points="619.0,416.0859375 695.6,416.0859375 772.2,408.4296875 848.8,326.125 925.4,173.0 1002.0,173.0" fill="none" stroke="#ffc378" stroke-width="1.6"/>
+<text x="804.5" y="478" text-anchor="middle" font-size="14" fill="#abc2d7">C/N₀ injecté par niveau (dB-Hz)</text>
+</g></svg>

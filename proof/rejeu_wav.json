@@ -1,0 +1,57 @@
+{
+  "provenance": "WAV local, provenance radio et cible non qualifiées",
+  "config": {
+    "law": {
+      "q": 0,
+      "slope": 0.0,
+      "table": [],
+      "valid_until": null,
+      "source": "manual",
+      "target": null,
+      "phase0": 0.0
+    },
+    "factor": 250,
+    "a": {
+      "n": 8192,
+      "window": "hann",
+      "pad": 1,
+      "overlap": 0
+    },
+    "b": {
+      "n": 4000,
+      "window": "hann",
+      "pad": 1,
+      "overlap": 0
+    },
+    "dc": false,
+    "balance": false
+  },
+  "runs": [
+    {
+      "block": 65536,
+      "blocks": 1039,
+      "fs": 500000,
+      "pairs": 68060000,
+      "windows": 68,
+      "parseval_max_relative_error": 5.289515473331513e-16,
+      "iq_sha256": "f0f804fecbde33b3964ad00c4d31de99a960a74b07d6374296e0f385484523e2"
+    },
+    {
+      "block": 20003,
+      "blocks": 3403,
+      "fs": 500000,
+      "pairs": 68060000,
+      "windows": 68,
+      "parseval_max_relative_error": 5.289515473331513e-16,
+      "iq_sha256": "f0f804fecbde33b3964ad00c4d31de99a960a74b07d6374296e0f385484523e2"
+    }
+  ],
+  "psd_relative_l2": 0.0,
+  "checks": {
+    "indices_times": true,
+    "grid": true,
+    "identity": true,
+    "psd": true,
+    "parseval": true
+  }
+}

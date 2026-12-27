@@ -1,0 +1,4 @@
+{"elapsed_s": 10.014999999897555, "rss": 213757952, "queue_bytes": 0, "lag_ms": 0.0, "cpu_pct": 49.1, "free": 761700605952, "written": 80375944, "rate_Bps": 8025556.065983243, "accepted": 20054016, "counters": {"bytes": 80375944}}
+{"elapsed_s": 20.014999999897555, "rss": 214167552, "queue_bytes": 0, "lag_ms": 0.0, "cpu_pct": 45.3, "free": 761622745088, "written": 160489768, "rate_Bps": 8011382.4, "accepted": 40042496, "counters": {"bytes": 160489768}}
+{"elapsed_s": 30.014999999897555, "rss": 206245888, "queue_bytes": 0, "lag_ms": 0.0, "cpu_pct": 44.1, "free": 761541672960, "written": 240479448, "rate_Bps": 7998968.0, "accepted": 60000000, "counters": {"bytes": 240479448}}
+{"elapsed_s": 30.046000000089407, "rss": 206221312, "queue_bytes": 0, "lag_ms": 0.0, "cpu_pct": 0.0, "free": 761543925760, "written": 240479448, "rate_Bps": 0.0, "accepted": 60000000, "counters": {"bytes": 240479448}}

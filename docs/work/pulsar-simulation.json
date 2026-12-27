@@ -1,0 +1,22 @@
+{
+  "schema": "pulsar/1.0",
+  "entries": [
+    {
+      "name": "SIM-PS01",
+      "site": "SIM-PS01",
+      "provenance": "Injection de contrôle PS01, coordonnées et site fictifs",
+      "synthetic": true,
+      "frame": "topocentric",
+      "time_scale": "UTC",
+      "ra_deg": 120.5,
+      "dec_deg": -12.25,
+      "epoch_mjd": 61000.25,
+      "valid_mjd": [61000.125, 61000.375],
+      "period_s": 0.125,
+      "pdot": 1e-8,
+      "dm": 26.0,
+      "phase0": 0.25,
+      "phase_reference_mhz": 1500.0
+    }
+  ]
+}

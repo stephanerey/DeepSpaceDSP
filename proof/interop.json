@@ -1,0 +1,74 @@
+{
+  "references": {
+    "soundfile": "0.13.1",
+    "libsndfile": "1.2.2",
+    "sigmf": "1.2.6",
+    "bundled_spec": "1.2.3"
+  },
+  "synthetic": {
+    "wav": [
+      {
+        "variant": "HDSDR",
+        "subtype": "PCM_16",
+        "pairs": 2000,
+        "input": true,
+        "output": true
+      },
+      {
+        "variant": "SDR++",
+        "subtype": "PCM_16",
+        "pairs": 2000,
+        "input": true,
+        "output": true
+      },
+      {
+        "variant": "HDSDR",
+        "subtype": "FLOAT",
+        "pairs": 2000,
+        "input": true,
+        "output": true
+      },
+      {
+        "variant": "SDR++",
+        "subtype": "FLOAT",
+        "pairs": 2000,
+        "input": true,
+        "output": true
+      }
+    ],
+    "sigmf": [
+      {
+        "datatype": "ci16_le",
+        "input_pairs": 2000,
+        "output_pairs": 1303,
+        "validated": true,
+        "clipped_annotation": true,
+        "shifted_utc": true
+      },
+      {
+        "datatype": "cf32_le",
+        "input_pairs": 2000,
+        "output_pairs": 1303,
+        "validated": true,
+        "clipped_annotation": true,
+        "shifted_utc": true
+      }
+    ]
+  },
+  "local_files": [
+    {
+      "profile": "SDR++",
+      "application_unverified": true,
+      "subtype": "PCM_16",
+      "sample_rate": 500000,
+      "pairs_compared": 68060000,
+      "equal": true,
+      "center_matches_filename": true,
+      "channels_f32le_sha256": "f0f804fecbde33b3964ad00c4d31de99a960a74b07d6374296e0f385484523e2"
+    },
+    {
+      "rejected": "RIFF > 32 bits",
+      "pairs_compared": 0
+    }
+  ]
+}

@@ -7,3 +7,13 @@
 /output/pdf/*.pdf binary
 /DeepSpaceDSP_Prompt_Codex.md text eol=lf
 /README.md text eol=lf
+
+# Les empreintes de livraison portent sur les octets du clone.
+/.gitattributes text eol=lf
+/.gitignore text eol=lf
+*.py text eol=lf
+*.svg text eol=lf
+/requirements.txt text eol=lf
+/tools/*.csv text eol=lf
+/*.cmd -text
+/proof/** -text

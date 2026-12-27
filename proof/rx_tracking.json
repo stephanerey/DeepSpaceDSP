@@ -1,0 +1,63 @@
+{
+  "source": "simulation · Pointing v1 fragmenté, rupture, changement de cible, rejeu",
+  "fs_hz": 1024,
+  "samples": {
+    "A": 6784,
+    "F": 6784,
+    "B": 2560
+  },
+  "last_corrected_end_exclusive": "6656",
+  "final_useful_s": 1.5,
+  "last_residual_hz": 0,
+  "replay_relative_l2": 0,
+  "transitions": [
+    {
+      "sample": "0",
+      "revision": 1,
+      "state": "suspended",
+      "target": "Test",
+      "reason": "En attente de deux points datés"
+    },
+    {
+      "sample": "512",
+      "revision": 1,
+      "state": "tracking",
+      "target": "Test",
+      "reason": null
+    },
+    {
+      "sample": "4224",
+      "revision": 1,
+      "state": "suspended",
+      "target": "Test",
+      "reason": "Modèle expiré"
+    },
+    {
+      "sample": "5120",
+      "revision": 2,
+      "state": "suspended",
+      "target": "Écho",
+      "reason": "En attente de deux points datés"
+    },
+    {
+      "sample": "5632",
+      "revision": 2,
+      "state": "tracking",
+      "target": "Écho",
+      "reason": null
+    }
+  ],
+  "phase_65s": [
+    {
+      "factor": 1,
+      "complex_max_abs_error": 5.342880577287191e-15
+    },
+    {
+      "factor": 4,
+      "complex_max_abs_error": 5.236916495980212e-15
+    }
+  ],
+  "command": ".venv\\Scripts\\python.exe -m pytest -q tests/rx/test_tracking.py tests/rx/test_adapters.py --capture=tee-sys --tb=short",
+  "summary": "30 passed in 1.23s",
+  "limits": "Réception et publications synthétiques. Aucun matériel, serveur ou débit réel qualifié."
+}
