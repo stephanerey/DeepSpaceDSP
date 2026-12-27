@@ -228,6 +228,60 @@ def test_g05_g06_g11_table_and_independent_fft(window):
     assert not w.adjust.isChecked() and w.cfg.law==law
 
 
+def test_rbw_review_tracks_active_grid_and_replaces_stale_request(window):
+    w=window
+    b=w.scope["B"]
+    b.mode.setCurrentText("Cumul B")
+    old=w.cfg
+    assert w.pipe.product and b.rbw.value.text()=="RBW 2 Hz"
+    b.rbw.finer.click()
+    assert b.rbw.value.text()=="RBW 2 Hz" and "1 Hz" in b.fft_label.text()
+    wait(w,lambda:w.change)
+    assert b.fft_apply.isVisible() and "1 Hz" in b.fft_apply.text()
+    assert b.rbw.value.text()=="RBW 2 Hz" and w.pipe.cfg==old
+    # Revenir à la valeur active doit aussi retirer le bandeau précédent.
+    b.rbw.wider.click()
+    assert not w.change and not w.confirm.isVisible() and not b.fft_apply.isVisible()
+    w.accept_change()
+    assert w.pipe.cfg==old and b.rbw.review is None
+    b.rbw.finer.click()
+    wait(w,lambda:w.change)
+    b.rbw.finer.click()
+    assert w.change is None
+    wait(w,lambda:w.change)
+    assert "500 mHz" in b.fft_apply.text()
+    w.cancel_change()
+    assert w.cfg==old and b.rbw.review is None and b.fft_label.isVisible()
+    b.rbw.propose(FFT(40_000))
+    wait(w,lambda:w.change)
+    assert "50 mHz" in b.fft_apply.text() and b.rbw.value.text()=="RBW 2 Hz"
+    b.fft_apply.click()
+    assert not w.change and w.pipe.cfg.b.n==40_000 and b.rbw.value.text()=="RBW 50 mHz"
+    assert b.curve.xData is None and b.image.image is None
+    w.tick()
+    assert "reste" in b.fft_label.text() and "20 s" in b.status.text()
+    assert 18 < w.pipe.remaining["B"] <= 20
+    assert not b.fft_apply.isVisible() and b.fft_label.isVisible()
+
+
+def test_rbw_recording_keeps_protection_in_instantaneous_mode(window):
+    w=window
+    b=w.scope["B"]
+    b.mode.setCurrentText("Instantané")
+    w.begin_record("A")
+    old=w.cfg
+    try:
+        b.rbw.finer.click()
+        wait(w,lambda:w.change)
+        assert w.pipe.cfg==old and b.fft_apply.isVisible()
+        b.freeze()
+        assert not w.change and b.rbw.review is None
+        b.freeze(False)
+        assert w.pipe.cfg==old and b.rbw.value.text()=="RBW 2 Hz"
+    finally:
+        w.pipe.end_record()
+
+
 def test_g06_epoch_and_locked_dial(window):
     w=window
     w.start("Simulation",lambda _:simulation(seconds=60.1),Config(),realtime=False)

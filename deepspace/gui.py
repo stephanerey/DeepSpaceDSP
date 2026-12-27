@@ -99,6 +99,8 @@ class Observatory(Tuning,W.QMainWindow):
         self.scope["A"].bandChanged.connect(lambda low,high:self.guard(lambda:self.band(low,high)))
         self.scope["B"].restore({"seconds":0.})
         self.build()
+        self.scope["B"].rbw.reviewCancelled.connect(self.dismiss_preview)
+        self.scope["B"].fft_apply.clicked.connect(self.apply_change.click)
         if not (self.local/"display.json").exists():
             C.QTimer.singleShot(0,self.redock)
         from .displays import DockRecovery
@@ -311,8 +313,8 @@ class Observatory(Tuning,W.QMainWindow):
         self.restart=None
         self.open_generation+=1
         self.debounce.stop()
-        self.change=self.gesture=self.waiting=None
-        self.confirm.hide()
+        self.gesture=self.waiting=None
+        self.dismiss_preview()
         self.radio=link
         self.ranges=[]
         self.show_fi=False
@@ -625,6 +627,7 @@ class Observatory(Tuning,W.QMainWindow):
             return
         a_changed=self.cfg.a!=cfg.a
         b_changed=replace(self.cfg,a=cfg.a)!=cfg
+        fft_only=replace(self.cfg,a=cfg.a,b=cfg.b)==cfg
         if b_changed and self.reader and p.done.is_set():
             old=list(p.previous.copy())
             if p.product:
@@ -642,10 +645,14 @@ class Observatory(Tuning,W.QMainWindow):
             if p.done.is_set():
                 self.regrid_a()
         if b_changed:
-            self.scope["B"].reset()
+            self.scope["B"].reset(keep_zoom=fft_only)
             self.band_dirty=True
         self.sync_fft()
-        self.notice.setText("Nouvelle analyse · nouveau cumul B" if b_changed else "Résolution A modifiée · cumul B conservé")
+        if b_changed and fft_only and p.last:
+            fs=p.last.fs/cfg.factor
+            self.notice.setText(f"RBW B {metric(fs/cfg.b.n)} · FFT {fmt(cfg.b.n/fs,6)} s · nouveau cumul B")
+        else:
+            self.notice.setText("Nouvelle analyse · nouveau cumul B" if b_changed else "Résolution A modifiée · cumul B conservé")
 
     def regrid_a(self):
         from .dsp import Windows
@@ -725,7 +732,7 @@ class Observatory(Tuning,W.QMainWindow):
                 self.sync_fft()
                 self.fft_key=key
             for k,scope in self.scope.items():
-                scope.fft_progress(p.remaining[k] if scope.last is None else None)
+                scope.fft_progress(p.remaining[k] if scope.history.last is None and not p.done.is_set() else None)
         entries=p.drain()
         if entries:
             self.batch.emit(entries)
@@ -750,6 +757,7 @@ class Observatory(Tuning,W.QMainWindow):
                 t=(r.t0+r.t1)/2
                 q=float(law.evaluate(t)[0]) if law and law.valid(t) else None
                 self.scope[k].predict(q,0.)
+            self.scope[k].fft_progress(None)
             self.scope[k].push(r,r.acquisition.rf if r.acquisition else self.rf,law)
         q=self.epoch_q()
         if q is not None and (not self.adjust.isChecked() or self.band_dirty):

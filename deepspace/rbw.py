@@ -181,11 +181,12 @@ class FFTEditor(W.QDialog):
 class RBWControl(W.QWidget):
     fftRequested = C.pyqtSignal(object)
     preview = C.pyqtSignal(str)
+    reviewCancelled = C.pyqtSignal()
 
     def __init__(self, channel):
         super().__init__()
         self.channel = channel
-        self.fs = self.fft = self.proposal = self.editor = None
+        self.fs = self.fft = self.proposal = self.editor = self.review = None
         self.timer = C.QTimer(self, singleShot=True, interval=150)
         self.timer.timeout.connect(self.send)
         self.delta = 0
@@ -233,6 +234,8 @@ class RBWControl(W.QWidget):
         super().focusOutEvent(event)
 
     def set_fft(self, fs, fft):
+        if self.review is not None and (fs, fft) != (self.fs, self.fft):
+            self.reviewCancelled.emit()
         if self.editor is not None and (fs, fft) != (self.fs, self.fft):
             self.editor.reject()
         self.fs, self.fft = fs, fft
@@ -244,8 +247,17 @@ class RBWControl(W.QWidget):
         self.proposal = None
         self.refresh()
 
+    def set_review(self, fft):
+        # Show the applied RBW while the operator reviews the next grid.
+        # Further wheel steps still start from the requested value.
+        self.review = fft
+        self.waiting = False
+        self.cancel()
+
     def refresh(self):
-        fs, fft = self.fs, self.proposal or self.fft
+        # B may require confirmation. Keep its active value next to the proposal.
+        fs = self.fs
+        fft = self.fft if self.channel == "B" else (self.proposal or self.fft)
         if fs is None or fft is None:
             self.value.setText("RBW —")
             self.setToolTip("Débit inconnu")
@@ -266,7 +278,7 @@ class RBWControl(W.QWidget):
                                       + duration(target[0].n/fs) if target else "\nLimite atteinte"))
 
     def adjacent(self, direction):
-        cfg = self.proposal or self.fft
+        cfg = self.proposal or self.review or self.fft
         choices = steps(self.fs, cfg)
         return next(((fft, requested) for fft, requested in (choices if direction > 0 else reversed(choices))
                      if (cfg.n-fft.n)*direction > 0), None)
@@ -277,14 +289,19 @@ class RBWControl(W.QWidget):
 
     def propose(self, fft, requested=None):
         self.setFocus(C.Qt.OtherFocusReason)
+        if self.review is not None:
+            self.reviewCancelled.emit()
         if fft == self.fft:
             self.cancel()
             self.preview.emit("")
             return
         self.proposal = fft
         self.refresh()
-        text = ("Demande " + frequency(requested, 6) + " · " if requested else "Aperçu · ")
-        self.preview.emit(text + frequency(self.fs/fft.n, 6) + " · " + duration(fft.n/self.fs))
+        target = self.fs/fft.n
+        text = "→ " + frequency(target, 6)
+        if requested and not math.isclose(requested, target):
+            text = frequency(requested, 6) + " " + text
+        self.preview.emit(text + " · FFT " + duration(fft.n/self.fs))
         self.timer.start()
 
     def send(self):
@@ -334,12 +351,13 @@ class RBWControl(W.QWidget):
             return
         menu = W.QMenu(self)
         menu.setAttribute(C.Qt.WA_DeleteOnClose)
-        for fft, request in steps(self.fs, self.proposal or self.fft):
+        selected = self.proposal or self.review or self.fft
+        for fft, request in steps(self.fs, selected):
             text = frequency(request, 6)
             if not math.isclose(request, self.fs/fft.n):
                 text += "   →   " + frequency(self.fs/fft.n, 6)
             action = menu.addAction(text)
-            action.setEnabled(fft != (self.proposal or self.fft))
+            action.setEnabled(fft != selected)
             action.triggered.connect(lambda _, f=fft, r=request: self.propose(f, r))
         menu.addSeparator()
         menu.addAction("Autre valeur…", self.edit)
@@ -351,7 +369,7 @@ class RBWControl(W.QWidget):
         if self.editor is not None:
             self.editor.raise_()
             return
-        dlg = self.editor = FFTEditor(self, self.fs, self.proposal or self.fft)
+        dlg = self.editor = FFTEditor(self, self.fs, self.proposal or self.review or self.fft)
         dlg.setAttribute(C.Qt.WA_DeleteOnClose)
         dlg.accepted.connect(lambda: self.propose(dlg.fft) if dlg.fft else None)
         dlg.finished.connect(lambda: setattr(self, "editor", None))

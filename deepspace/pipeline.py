@@ -63,6 +63,7 @@ class Pipeline:
                 return False
             if replace(self.cfg,a=cfg.a)!=cfg or (self.rf,self.station)!=(rf,station):
                 self.revision+=1
+                self.remaining["B"]=cfg.b.n*cfg.factor/self.last.fs if self.last else None
             if (self.rf,self.station)!=(rf,station):
                 self.conversion_revision+=1
             self.sequence+=1
@@ -255,8 +256,11 @@ class Pipeline:
                 old_rf,old_rev=rf,rev
                 a,b,z=engine.process(f)
                 self.remaining["A"]=(cfg.a.n-len(engine.wide.tail))/f.fs
-                self.remaining["B"]=((cfg.b.n-len(engine.narrow.tail))*cfg.factor/f.fs
-                                     if engine.narrow is not None and not engine.reason else None)
+                # Les blocs déjà en file appartiennent encore à l'ancienne grille.
+                with self.commands:
+                    if rev==self.revision:
+                        self.remaining["B"]=((cfg.b.n-len(engine.narrow.tail))*cfg.factor/f.fs
+                                             if engine.narrow is not None and not engine.reason else None)
                 self.current_law=engine.current_law if tracking else cfg.law
                 self.waiting_bytes=engine.pending_bytes if tracking else 0
                 extra.feed(f,cfg,rec,a,b,z)

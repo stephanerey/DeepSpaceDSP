@@ -72,6 +72,8 @@ class Line:
 
 class History:
     """Bounded, timestamped display intervals. None denotes a discontinuity."""
+    WATERFALL_BYTES = 32 << 20
+
     def __init__(self, profile):
         self.rows = deque(maxlen=profile.history)
         self.trace_count = 0
@@ -88,8 +90,17 @@ class History:
         power = float(row.psd.sum(dtype=np.float64))*abs(float(row.hz[1]-row.hz[0]))
         if not math.isfinite(power) or power < 0:
             power = None
+        # A is the broadband overview. In B, keep the native bins for zoom
+        # and panning, up to the largest unpadded FFT. Only the display copy
+        # is float32, never the scientific accumulator or the source PSD.
+        if native or len(row.psd) <= 2048:
+            values = _for_display(row.psd, 2048)
+        elif len(row.psd) <= 2_000_000:
+            values = np.array(row.psd, dtype=np.float32, copy=True)
+        else:
+            values = _for_display(row.psd, 2_000_000).astype(np.float32)
         interval = Line(row.start, row.stop, row.radius, row.segment, row.t0, row.t1,
-                        0. if native else row.q, 1, _for_display(row.psd, 2048), expected,
+                        0. if native else row.q, 1, values, expected,
                         row.context, rf, law, boundary, power, power)
         previous = self.rows[-1] if self.rows else None
         if (previous and (previous.count < profile.line_ffts if profile.line_ffts else
@@ -114,6 +125,10 @@ class History:
                                     power_fs=average, minimum_fs=minimum)
         else:
             self.rows.append(interval)
+            # A change in the frequency grid starts a fresh History. Charging
+            # gaps as full rows bounds memory without scanning the history.
+            while len(self.rows) * values.nbytes > self.WATERFALL_BYTES:
+                self.rows.popleft()
 
     def clear_trace(self):
         self.trace_count = 0
@@ -385,11 +400,19 @@ class Scope(W.QWidget):
         self.rbw.fftRequested.connect(self.fftRequested)
         self.rbw.preview.connect(self._preview)
         self.fft_label = label("resolution")
+        self.fft_apply = W.QPushButton(objectName="applyFft"+channel)
+        self.fft_apply.setFixedHeight(25)
+        self.fft_apply.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Fixed)
+        self.fft_apply.setStyleSheet("QPushButton {background:#483119; color:#ffda93; border:1px solid #bd8a42;"
+                                    "border-radius:4px; padding:0; font-size:12px; font-weight:600;}"
+                                    "QPushButton:hover, QPushButton:focus {border-color:#ffda93;}")
+        self.fft_apply.hide()
         self.fft_button = tool("fft", "FFT…", "Fenêtre, recouvrement, points et durée", 48, self.rbw.edit)
         self.fft_button.setStyleSheet("QToolButton {color:"+color+"; border:none; padding:1px;"
                                       "background:transparent;} QToolButton:focus {border:1px solid "+color+";}")
         row.addWidget(self.rbw)
         row.addWidget(self.fft_label, 1)
+        row.addWidget(self.fft_apply, 1)
         row.addWidget(self.fft_button)
 
         self.canvas = pg.GraphicsLayoutWidget()
@@ -560,6 +583,8 @@ class Scope(W.QWidget):
             self._summary()
             self._caption()
             self._tag()
+            if self.channel == "B" and len(self.last.hz) > 2048:
+                self._schedule()
 
     def _preview_band(self):
         if self.adjust:
@@ -623,6 +648,13 @@ class Scope(W.QWidget):
         else:
             self._resolution()
 
+    def review_fft(self, fft, message=""):
+        self.rbw.set_review(fft)
+        self.fft_label.setVisible(fft is None)
+        self.fft_apply.setVisible(fft is not None)
+        self.fft_apply.setToolTip(message)
+        self._resolution()
+
     def set_fft(self, fs, fft):
         """Readback only. No configuration request is sent by this method."""
         if fs is not None:
@@ -657,10 +689,19 @@ class Scope(W.QWidget):
             self.fft_button.setEnabled(False)
             return
         self.fft_button.setEnabled(not self.frozen)
+        if self.rbw.review is not None:
+            target = resolution(fs, self.rbw.review)
+            text = "Appliquer " + frequency(target.hz)
+            full = text + "  ·  FFT " + duration(target.seconds)
+            self.fft_apply.setText(full if self.fft_apply.fontMetrics().horizontalAdvance(full) < self.width()-280 else text)
+            return
         r = resolution(fs, fft)
         detail = f"ENBW  {frequency(r.enbw)}    ·    FFT  {duration(r.seconds)}    ·    {WINDOWS[fft.window]}"
         if self._remaining and self._remaining > 0 and not self.frozen:
             detail = "FFT en cours · reste " + duration(self._remaining)
+            if self.last is None:
+                self.status.setText("Première FFT · " + duration(self._remaining)
+                                    + " de signal à recevoir sur " + duration(r.seconds))
         self.fft_label.setToolTip(self.rbw.value.toolTip())
         if self.rbw.proposal is not None:
             return
@@ -758,7 +799,15 @@ class Scope(W.QWidget):
         editor.finished.connect(lambda: setattr(self, "_editor", None))
         editor.show()
 
-    def reset(self):
+    def reset(self, *, keep_zoom=False):
+        if not keep_zoom:
+            self._saved_zoom = None
+        elif self.last is not None:
+            # An additional RBW request may arrive before the first new FFT.
+            # Only replace the saved view when there is a displayed grid.
+            lo, hi = self.spectrum.viewRange()[0]
+            left, right = self._bounds()
+            self._saved_zoom = (lo, hi) if hi-lo < (right-left)*(1-1.e-9) else None
         self.history = History(self.profile)
         self._pending_grid = False
         self._cumulative = None
@@ -779,7 +828,7 @@ class Scope(W.QWidget):
         self._points = deque(maxlen=2)
         self._selection = None
         self._timer.stop()
-        self.summary.setText("En attente d’une FFT")
+        self.summary.setText("En attente")
         self.clock_label.setText("Heure IQ inconnue")
         self.cadence.setText("Waterfall")
         self.ruler.hide()
@@ -798,6 +847,7 @@ class Scope(W.QWidget):
             self.expected_line.hide()
 
     def fit(self):
+        self._saved_zoom = None
         self._scale = None
         if self.last is not None:
             self.spectrum.setXRange(*self._bounds(), padding=0)
@@ -807,6 +857,15 @@ class Scope(W.QWidget):
         x = self.last.hz
         half = (x[1] - x[0]) / 2
         return float(x[0] - half), float(x[-1] + half)
+
+    def _visible_bins(self, count):
+        """Native bins intersecting the shared view plus one guard bin."""
+        left, right = self._bounds()
+        lo, hi = self.spectrum.viewRange()[0]
+        pitch = (right-left)/count
+        start = max(0, min(count-2, math.floor((lo-left)/pitch)-1))
+        stop = min(count, max(2, math.ceil((hi-left)/pitch)+1))
+        return start, stop
 
     def clear_trace(self):
         h = self.history
@@ -835,6 +894,12 @@ class Scope(W.QWidget):
 
     def cumulative(self, hz, psd, info=None):
         """Publish a spectral product, independently of display preferences."""
+        # A may be refreshed hundreds of times during a single fine FFT of B.
+        # A repeated immutable product does not require rasterizing B again.
+        if (self._cumulative is not None and info and info.get("record") is not None
+                and info["record"] is self._cumulative[2].get("record")
+                and info.get("gaps") == self._cumulative[2].get("gaps")):
+            return
         if hz is None or psd is None:
             self._cumulative = None
         else:
@@ -867,6 +932,8 @@ class Scope(W.QWidget):
                 self._editor.reject()
             if self.rbw.editor:
                 self.rbw.editor.reject()
+            if self.rbw.review is not None:
+                self.rbw.reviewCancelled.emit()
             self.rbw.cancel()
             self.rbw.setDisabled(True)
             self._resolution()
@@ -986,7 +1053,9 @@ class Scope(W.QWidget):
             self._points.clear()
             self.cross.hide()
             self.comparison.clear()
-            self.spectrum.setXRange(*self._bounds(), padding=0)
+            bounds = self._saved_zoom or self._bounds()
+            self._saved_zoom = None
+            self.spectrum.setXRange(*bounds, padding=0)
         self._render_spectrum()
         self._render_waterfall()
         self._draw_points()
@@ -1027,8 +1096,17 @@ class Scope(W.QWidget):
             info.append(f"{self.history.trace_count:,} FFT".replace(",", " "))
         if not info and not remarks:
             info.append("Axe RF" if self.frequency_axis.rf else "IQ" if self.channel == "A" else "Résidu")
+        hint = ""
+        fs, fft = self.displayed_fft
+        if self.channel == "B" and fs and fft:
+            pixels = max(1, round(self.spectrum.vb.width()*self.canvas.devicePixelRatioF()))
+            pitch = (right-left)/pixels
+            info.append(frequency(pitch, 2) + "/px")
+            if pitch > fs/fft.n:
+                hint = ("\nPlusieurs intervalles de RBW par pixel. Zoomez à la molette sur "
+                        + frequency(pixels*fs/fft.n, 2) + " ou moins pour un pixel par RBW.")
         caption = " · ".join(remarks + info)
-        self.summary.setToolTip(caption + "\nCadrer recentre les deux tracés sans accorder.")
+        self.summary.setToolTip(caption + hint + "\nCadrer recentre les deux tracés sans accorder.")
         metrics, width = self.summary.fontMetrics(), self.summary.width()
         parts = remarks + info
         if self._cramped and not remarks:
@@ -1087,7 +1165,16 @@ class Scope(W.QWidget):
         x = row.hz if len(row.hz) <= 16384 else np.linspace(*self._bounds(), 16384, endpoint=False)
         for curve in self.ghosts:
             curve.hide()
-        if not self._show_cumulative:
+        if (self.channel == "B" and len(row.hz) > 16384 and
+                (self.displayed_product == "last" or
+                 self._show_cumulative and self.displayed_cumulative is not None)):
+            power = self.displayed_cumulative[1] if self._show_cumulative else row.psd
+            start, stop = self._visible_bins(len(row.hz))
+            trace = _db(_for_display(power[start:stop], 16384))
+            x = row.hz[start:stop]
+            if len(x) > len(trace):
+                x = np.linspace(x[0], x[-1], len(trace))
+        elif not self._show_cumulative:
             trace = h.trace(p.trace)
             if p.trace == "Persistance":
                 for curve, previous in zip(self.ghosts, list(h.echoes)[:-1]):
@@ -1130,10 +1217,13 @@ class Scope(W.QWidget):
             self.status.setText("Waterfall · En attente de nouvelles FFT")
             return
         left, right = self._bounds()
-        z = np.empty((len(rows), len(rows[-1].values)), np.float32)
+        count = len(rows[-1].values)
+        start, stop = self._visible_bins(count) if count > 2048 else (0, count)
+        pitch = (right - left) / count
+        left, right = left + start*pitch, left + stop*pitch
+        z = np.empty((len(rows), min(stop-start, 4096)), np.float32)
         path = G.QPainterPath()
-        pixels = np.arange(z.shape[1], dtype=float)
-        pitch = (right - left) / len(pixels)
+        pixels = None
         for i, line in enumerate(rows):
             if line is None:
                 path.addRect(C.QRectF(left, i, right-left, 1.))
@@ -1143,11 +1233,17 @@ class Scope(W.QWidget):
             else:
                 shift = self._shift(line) / pitch
                 if shift:
-                    # Only the display copy is interpolated, in linear power.
-                    power = np.interp(pixels - shift, pixels, line.values, left=np.nan, right=np.nan)
-                    z[i] = _db(power)
+                    # Interpolate before cropping the source so a drifting
+                    # line can cross either edge of a zoomed RF viewport.
+                    if pixels is None:
+                        pixels = np.arange(count, dtype=float)
+                    power = np.interp(pixels[start:stop] - shift, pixels, line.values,
+                                      left=np.nan, right=np.nan)
                 else:
-                    z[i] = _db(line.values)
+                    power = line.values[start:stop]
+                if len(power) > z.shape[1]:
+                    power = _for_display(power, z.shape[1])
+                z[i] = _db(power)
         self.holes.setPath(path)
         low, high = p.floor, p.ceiling
         if p.auto_levels:

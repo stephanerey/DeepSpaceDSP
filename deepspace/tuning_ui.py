@@ -236,8 +236,7 @@ class Tuning:
 
     def tune(self,key,value):
         if self.change:
-            self.change=None
-            self.confirm.hide()
+            self.dismiss_preview()
             self.sync_fft()
         # Remplacer le geste en une fois. cancel_change() réafficherait la
         # télémétrie précédente entre l'édition du nouveau chiffre et sa prise en compte.
@@ -457,7 +456,16 @@ class Tuning:
             self.inspector.set_source(self.source_settings,False)
             self.radio=self.waiting=None
 
+    def dismiss_preview(self):
+        self.change=self.proposed_fi=None
+        self.confirm.hide()
+        b=self.scope["B"]
+        if b.rbw.review is not None:
+            b.review_fft(None)
+
     def preview(self,text,action,accept_label="Appliquer",*,fi=None):
+        if self.change:
+            self.dismiss_preview()
         self.apply_change.setText(accept_label)
         self.proposed_fi=fi
         self.change=(self.pipe,self.cfg,action)
@@ -468,8 +476,7 @@ class Tuning:
     def accept_change(self):
         if self.change:
             pipe,cfg,action=self.change
-            self.change=None
-            self.confirm.hide()
+            self.dismiss_preview()
             if self.pipe is not pipe or self.cfg!=cfg:
                 raise ValueError("Le contexte a changé · refaire la demande")
             action()
@@ -480,10 +487,10 @@ class Tuning:
         for dial in self.vfo.values():
             dial.single.stop()
             dial.editor.hide()
-        self.gesture=self.change=None
+        self.gesture=None
         if not self.waiting:
             self.inspector.cancel("Modification annulée")
-        self.confirm.hide()
+        self.dismiss_preview()
         self.band_dirty=True
         if self.adjust.isChecked():
             self.adjust.setChecked(False)
@@ -502,15 +509,26 @@ class Tuning:
         if not f or self.scope[key].frozen:
             self.sync_fft()
             return
+        if self.change:
+            if key=="B" and self.scope["B"].rbw.review is not None:
+                self.dismiss_preview()
+            else:
+                self.sync_fft()
+                self.message.setText("Validez ou annulez avant de changer la RBW · "+self.message.toolTip())
+                return
         before=self.cfg.a if key=="A" else self.cfg.b
         if fft==before:
             self.sync_fft()
             return
         fs=f.fs if key=="A" else f.fs/self.cfg.factor
         cfg=replace(self.cfg,**{key.lower():fft})
-        if key=="B" and (self.pipe.product or self.protected()):
-            self.preview(f"RBW B {metric(fs/before.n)} → {metric(fs/fft.n)} · FFT {fmt(fft.n/fs,6)} s · "
-                         "l’ancien cumul sera conservé, le nouveau repartira à zéro",lambda:self.configure(cfg))
+        # Le moteur cumule aussi en arrière-plan pendant l'exploration instantanée.
+        if key=="B" and (self.protected() or self.reader or self.cfg.law.source==CONTINUOUS or
+                         (self.pipe.product and (self.cum.isChecked() or self.pipe.done.is_set()))):
+            text=(f"RBW B {metric(fs/before.n)} → {metric(fs/fft.n)} · FFT {fmt(fft.n/fs,6)} s · "
+                  "nouveau cumul B · Échap pour annuler")
+            self.preview(text,lambda:self.configure(cfg))
+            self.scope["B"].review_fft(fft,text)
         else:
             self.configure(cfg)
 
