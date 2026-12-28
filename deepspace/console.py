@@ -15,8 +15,6 @@ QFrame#deckA, QFrame#deckB { background:#0e2234; border:1px solid #29475d; borde
 QFrame#headerA,QFrame#headerB {background:#102438; border:1px solid #29475d;
  border-top-left-radius:7px; border-top-right-radius:7px;}
 QFrame#commands { background:#102438; border:1px solid #28465b; border-radius:5px; }
-QFrame#pending { background:#392e21; border:1px solid #a87a39; border-radius:4px; }
-QFrame#pending QLabel {color:#ffd58a;}
 QMenuBar {padding:5px 8px; background:#061421; spacing:4px;}
 QMenuBar::item {padding:7px 10px 6px; border-bottom:2px solid transparent; color:#bcd3e2;}
 QMenuBar::item:selected, QMenuBar::item:pressed {color:#50edf0; border-bottom:2px solid #3cdde6; background:#10283a;}
@@ -42,7 +40,6 @@ QToolButton:hover, QPushButton:hover,QToolButton:focus,QPushButton:focus, QCombo
  background:#204159; border:1px solid #46deea; }
 QToolButton:disabled,QPushButton:disabled {color:#97b1c7; background:#12283c;}
 QToolButton#detachA,QToolButton#detachB {border:none; background:transparent; color:#abc7da; padding:0; font-size:16px;}
-QLabel#pendingMessage {font-weight:600;}
 QFrame#headerB QComboBox:first {color:#70e5b7;}
 QFrame#deckB QPushButton:default {background:#70e5b7; color:#081c26;}
 QScrollArea {border:none; background:#0e2234;}
@@ -248,27 +245,6 @@ def mount(w):
     w.redock()
 
 
-class Confirmation(W.QFrame):
-    """Les appels show/hide sélectionnent une page du bandeau de commandes."""
-    def __init__(self,w,stack):
-        super().__init__(stack,objectName="pending")
-        self.stack=stack
-        row=W.QHBoxLayout(self)
-        row.setContentsMargins(7,0,7,0)
-        row.setSpacing(6)
-        w.message=label("","pendingMessage",True)
-        row.addWidget(w.message,1)
-        row.addWidget(button("cancelChange","Annuler",w.cancel_change))
-        w.apply_change=button("applyChange","Appliquer",lambda:w.guard(w.accept_change))
-        row.addWidget(w.apply_change)
-
-    def show(self):
-        self.stack.setCurrentWidget(self)
-
-    def hide(self):
-        self.stack.setCurrentIndex(0)
-
-
 def navigation(w,views,sessions,results):
     from .atelier import guide
     menu=w.navigation_menu
@@ -360,12 +336,7 @@ def navigation(w,views,sessions,results):
     w.export_button.setToolButtonStyle(C.Qt.ToolButtonTextOnly)
     w.export_menu.aboutToShow.connect(w.export_choices)
     row.addWidget(w.export_button)
-    actions=W.QStackedWidget()
-    actions.setFixedHeight(controls.height())
-    actions.addWidget(controls)
-    w.confirm=Confirmation(w,actions)
-    actions.addWidget(w.confirm)
-    bottom.addWidget(actions)
+    bottom.addWidget(controls)
     strip,row=line("state",29,4,10)
     w.indicators=[]
     for name in ("time","available","tracking","capture"):

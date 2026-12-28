@@ -157,22 +157,20 @@ def test_sdr_keeps_target_until_readback(console,error):
         assert b.value==8_400_000_000
 
 
-def test_preview_cancel_and_simulation(console,monkeypatch):
+def test_cancel_before_debounce_and_automatic_simulation(console):
     w=console
     wait(lambda:w.pipe.last is not None)
     w.tick()
     a=w.vfo["A"]
     initial=a.value
-    monkeypatch.setattr(w,"protected",lambda:True)
+    w.modes.mode.setCurrentIndex(1)
     a.adjust(1000)
-    w.end_gesture()
     w.tick()
-    assert w.change and a.value==initial+1000
+    assert w.gesture and a.value==initial+1000
     w.cancel_change()
     assert a.value==initial and w.sim_pending is None
     a.adjust(1000)
     w.end_gesture()
-    w.accept_change()
     assert w.sim_pending is not None and a.value==initial+1000
     wait(lambda:w.pipe.last.center==w.sim_pending)
     w.tick()

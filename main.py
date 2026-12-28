@@ -20,6 +20,11 @@ def main():
     app.setApplicationVersion(__version__)
     app.setStyle("Fusion")
     app.setFont(G.QFont("Segoe UI", 9))
+    # Simulation.cmd est aussi le point d'entrée de la réception directe.
+    # Préparer uniquement la liste, sans ouvrir de flux ni lire les capacités.
+    if not (args.atelier or args.session or args.capture_ecran or args.quitter_ms is not None):
+        from deepspace.discovery import prewarm
+        prewarm()
     window=Observatory(atelier=bool(args.atelier))
     window.show()
     if args.atelier:

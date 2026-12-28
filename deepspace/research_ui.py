@@ -207,8 +207,8 @@ class WeightList(W.QWidget):
         table.verticalHeader().hide()
         table.horizontalHeader().setSectionResizeMode(W.QHeaderView.Stretch)
         form.addWidget(table)
-        self.apply = W.QPushButton("Appliquer",objectName="applyWeights")
-        form.addWidget(self.apply)
+        self.action = W.QPushButton("Fermer",objectName="weightAction")
+        form.addWidget(self.action)
 
     def values(self):
         return {**self.model.weights,**{i:0. for i in self.model.excluded}}
@@ -300,7 +300,7 @@ def run(main):
     chunk.setValue(60)
     form.addRow("Tronçon en s",chunk)
     weights=WeightList(max(duration.value()/2,1.e-8),chunk.value())
-    weights.apply.hide()
+    weights.action.hide()
     def resize_weights(*_):
         span_s=duration.value()
         if choose.isChecked() and main.pick:
@@ -391,7 +391,7 @@ def reduction(main):
         raise ValueError("Session sans IQ A")
     end=int(next(p for p in reversed(r.parts) if p["product"]=="A")["source_end_exclusive"])
     editor=WeightList((end-first.first)/first.fs,60.)
-    editor.apply.setText("Intégrer depuis le dernier tronçon valide")
+    editor.action.setText("Intégrer depuis le dernier tronçon valide")
     if hasattr(main,"inspect_widget"):
         dock=main.inspect_widget("Intégration longue · poids par minute",editor,side="B")
     else:
@@ -405,7 +405,7 @@ def reduction(main):
             return
         dock.close()
         _reduce_weighted(main,r,cfg,editor.values(),reduce_session,add_integration_history,integration_history)
-    editor.apply.clicked.connect(launch)
+    editor.action.clicked.connect(launch)
     return editor
 
 

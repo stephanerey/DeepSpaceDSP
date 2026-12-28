@@ -13,11 +13,13 @@ from .mode_analysis import (MODES,EXPLORE,DSN,FLUX,HI,ECHO,PULSAR,RECENT,PICK,AR
                             JOURNAL,ASSOCIATE,FIL,DEMO)
 from .mode_views import ResultView,hint,num
 from .model import Law
+from .rbw import resolution
 from .research_ui import Task
 from .tracking import CONTINUOUS
 
 ACTIONS = dict(zip(MODES,("Mesurer","Rechercher","Mesurer","Comparer","Analyser","Replier")))
 KINDS = ("Sans correction","Fixe","Pente","Table UTC","Antrack figé","Antrack continu")
+LIVE_FIELDS = ("law","q","slope","rate","coherent")
 TARGETS = {EXPLORE:"Libre",DSN:"Saisie libre",FLUX:"Source étendue",HI:"H I · 21 cm",
            ECHO:"Lune",PULSAR:"Pulsar à préciser"}
 
@@ -162,7 +164,8 @@ class Modes(C.QObject):
     def _remember(self):
         if self.active:
             fields = self._values()
-            for k in ("path","witness","date"):
+            # The live channel belongs to the receiver, not to a target profile.
+            for k in ("path","witness","date",*LIVE_FIELDS):
                 fields.pop(k,None)
             self.methods[self.active] = dict(target=self.target.currentText(),fields=fields)
 
@@ -207,6 +210,14 @@ class Modes(C.QObject):
             form.addRow(w)
         return w
 
+    def _live_field(self,form,key,label,callback):
+        edit = self._field(form,key,label,"",tip="Entrée ou sortie du champ pour modifier le canal B.")
+        def finish():
+            if not self._building and self.fields.get(key) is edit and edit.isModified():
+                edit.setModified(False)
+                callback()
+        edit.editingFinished.connect(finish)
+
     def _switch(self,mode):
         if self.active==mode:
             return
@@ -217,6 +228,7 @@ class Modes(C.QObject):
         self.active = mode
         self.result = self.view = self.result_token = None
         self.fields = {}
+        self._active_grid = self._active_law = None
         self.pages = {}
         self.weights = {}
         self.body.setCurrentIndex(0)
@@ -351,17 +363,12 @@ class Modes(C.QObject):
                         button("loadTarget","Catalogue JSON…",self._load_target)))
         self.suggest = button("suggestMethod","Reprendre les réglages de cette cible",self._suggest)
         f.addRow(self.suggest)
-        law = self.window.cfg.law
-        kind = (KINDS[5] if law.source==CONTINUOUS else KINDS[4] if law.source=="Antrack" else
-                KINDS[3] if law.table else KINDS[2] if law.slope else
-                KINDS[1] if law.q or law.bias else KINDS[0])
-        self.kind = self._field(f,"law","Nouvelle loi",KINDS)
-        self.kind.setCurrentText(kind)
-        self._field(f,"q","Décalage initial (Hz)","" if law.table else law.q+law.bias)
-        self._field(f,"slope","Dérive (Hz/s)","" if law.table else law.slope)
-        f.addRow(button("useNominal","Proposer la RF nominale en fixe",self._nominal))
-        f.addRow(inline(button("applyModeLaw","Appliquer la loi",self._apply_law),
-                        button("modeTracking","Suivi détaillé",lambda:self._call("tracking"))))
+        self.kind = self._field(f,"law","Loi Doppler",KINDS)
+        self.kind.activated.connect(self._apply_law)
+        self._live_field(f,"q","Décalage initial (Hz)",self._apply_law)
+        self._live_field(f,"slope","Dérive (Hz/s)",self._apply_law)
+        f.addRow(button("useNominal","Utiliser la RF nominale en fixe",self._nominal))
+        f.addRow(button("modeTracking","Suivi détaillé",lambda:self._call("tracking")))
         f.addRow(hint("La sélection d’une cible ne pilote aucun appareil. Les lois utilisent le temps depuis l’origine des IQ."))
 
     def _controls(self):
@@ -384,11 +391,10 @@ class Modes(C.QObject):
         self.metrics.setObjectName("modeFFTInfo")
         f.addRow(self.metrics)
         if self.uses_b():
-            self._field(f,"rate","Débit B demandé (éch/s)","")
-            self._field(f,"coherent","Durée FFT B (s)","")
+            self._live_field(f,"rate","Débit B (éch/s)",self._channel)
+            self._live_field(f,"coherent","Durée FFT B (s)",self._channel)
             self.preview = hint()
             f.addRow(self.preview)
-            f.addRow(button("applyVirtualRate","Appliquer la bande et la durée",self._channel))
             f.addRow(button("modeSettings","N, K, fenêtre, recouvrement, I/Q et DC…",lambda:self._call("settings")))
         f.addRow(hint("Un ajout de zéros affine la grille sans améliorer la résolution du signal."))
         f.addRow(button("channelReturn","Retour au canal B",self.channel))
@@ -476,6 +482,8 @@ class Modes(C.QObject):
                 w.setText(value)
             elif isinstance(w,W.QCheckBox):
                 w.setChecked(value)
+        if "rate" in profile or "coherent" in profile:
+            self._channel()
         self.show_page(self.search_page)
 
     def _record_target(self):
@@ -519,27 +527,39 @@ class Modes(C.QObject):
                 CatalogueEntry(**entry).value_at(instant)
             self.fields["q"].setText(str(self.window.rf.a(self._value("nominal"))))
             self.kind.setCurrentText("Fixe")
+            self._apply_law()
         self.window.guard(fill)
 
     def _apply_law(self):
         from .live import pointing_law
         w = self.window
         cfg = w.cfg
-        f = w.pipe.last
+        f = getattr(w.pipe,"last",None)
         kind = self.kind.currentText()
+        if kind in KINDS[3:]:
+            # Keep the effective law visible if loading fails or is cancelled.
+            self._active_law = None
+            self._sync_live(f)
         def apply(law):
             if cfg.law!=law:
-                w.configure(replace(cfg,law=law))
+                changed = replace(cfg,law=law)
+                if kind in KINDS[:3]:
+                    w.digital(changed)
+                else:
+                    w.configure(changed)
+            if kind in KINDS[1:3]:
+                # A slope of zero must still leave the slope editor available.
+                self._active_law = (id(w.pipe),law)
             self.refresh()
         def choose():
             if kind==KINDS[0]:
                 return apply(Law())
             if kind in KINDS[1:3]:
                 return apply(Law(self._value("q"),self._value("slope") if kind==KINDS[2] else 0.))
-            if kind==KINDS[4]:
-                return apply(pointing_law(f,w.rf))
             if not f:
                 raise ValueError("Démarrer une source IQ")
+            if kind==KINDS[4]:
+                return apply(pointing_law(f,w.rf))
             if kind==KINDS[5]:
                 entry = f.meta.get("target") or {}
                 return apply(Law(source=CONTINUOUS,target=entry.get("name")))
@@ -575,7 +595,9 @@ class Modes(C.QObject):
 
     def _proposal(self):
         w = self.window
-        f = w.pipe.last
+        f = getattr(w.pipe,"last",None)
+        if f is None:
+            raise ValueError("Démarrer une source IQ")
         cfg = w.cfg
         rate = self._value("rate",f.fs/cfg.factor)
         if not 0<rate<=f.fs:
@@ -588,7 +610,36 @@ class Modes(C.QObject):
         return replace(cfg,factor=factor,b=replace(cfg.b,n=n,overlap=overlap))
 
     def _channel(self):
-        self.window.guard(lambda:self.window.configure(self._proposal()))
+        def update():
+            cfg = self._proposal()
+            if cfg.factor!=self.window.cfg.factor:
+                self.window.digital(cfg)
+            elif cfg!=self.window.cfg:
+                self.window.configure(cfg)
+            self._active_grid = None
+            self.refresh()
+        self.window.guard(update)
+
+    def _sync_live(self,f):
+        """Only refresh fields when the corresponding receiver setting changes."""
+        w = self.window
+        cfg,session = w.cfg,id(w.pipe)
+        law = cfg.law
+        if self._active_law!=(session,law):
+            self._active_law = session,law
+            kind = (KINDS[5] if law.source==CONTINUOUS else KINDS[4] if law.source=="Antrack" else
+                    KINDS[3] if law.table else KINDS[2] if law.slope else
+                    KINDS[1] if law.q or law.bias else KINDS[0])
+            with C.QSignalBlocker(self.kind), C.QSignalBlocker(self.fields["q"]), C.QSignalBlocker(self.fields["slope"]):
+                self.kind.setCurrentText(kind)
+                self.fields["q"].setText("" if law.table else str(law.q+law.bias))
+                self.fields["slope"].setText(str(law.slope))
+        key = (session,f.fs if f else None,cfg.factor,cfg.b)
+        if self._active_grid!=key:
+            self._active_grid = key
+            with C.QSignalBlocker(self.fields["rate"]), C.QSignalBlocker(self.fields["coherent"]):
+                self.fields["rate"].setText(str(f.fs/cfg.factor) if f else "")
+                self.fields["coherent"].setText(str(cfg.b.n*cfg.factor/f.fs) if f else "")
 
     def _marker(self):
         pick = self.window.pick
@@ -651,13 +702,17 @@ class Modes(C.QObject):
             editor = WeightList((b-a)/self.window.pipe.last.fs/factor,self._value("chunk"),self.weights)
             token = self._token()
             def store():
+                nonlocal token
                 if token==self._token():
                     self.weights = editor.values()
+                    token = self._token()
+                    self.refresh()
                 else:
                     self._message("Plage ou réglages modifiés. Rouvrir les poids.")
-                dock.close()
-            editor.apply.clicked.connect(store)
+                    dock.close()
             dock = self.window.inspect_widget("Poids des spectres comparés",editor,side="B")
+            editor.model.dataChanged.connect(store)
+            editor.action.clicked.connect(dock.close)
         self.window.guard(choose)
 
     def _long(self):
@@ -763,6 +818,10 @@ class Modes(C.QObject):
         p = getattr(w,"pipe",None)
         f = getattr(p,"last",None)
         values = self._values()
+        # The effective processing configuration is included below. A field
+        # being edited or refreshed is not a new DSP revision.
+        for key in LIVE_FIELDS:
+            values.pop(key,None)
         basis = (self.generation,self.target.currentText(),values,self.weights.copy())
         if values["entry"] in (JOURNAL,FIL,DEMO):
             return basis
@@ -903,6 +962,7 @@ class Modes(C.QObject):
     def _shortcuts(self,f,cfg,entry):
         law = cfg.law
         if self.uses_b():
+            self._sync_live(f)
             if self.window.cfg.law.source==CONTINUOUS:
                 label = "Antrack continu"
             elif law.table:
@@ -940,7 +1000,7 @@ class Modes(C.QObject):
                                  f"N {fft.n} · K {fft.n*fft.pad} · {fft.window} · recouvrement {fft.overlap} points\n"
                                  f"Durée {num(fft.n/rate,7)} s · pas temporel {num((fft.n-fft.overlap)/rate,7)} s\n"
                                  f"RBW {num(rate/fft.n,7)} Hz · grille {num(rate/(fft.n*fft.pad),7)} Hz · "
-                                 f"ENBW {num(float(fft.grid(rate)[3]),7)} Hz")
+                                 f"ENBW {num(resolution(rate,fft).enbw,7)} Hz")
             if self.uses_b():
                 try:
                     proposal = self._proposal()

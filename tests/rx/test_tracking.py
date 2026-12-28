@@ -236,7 +236,7 @@ def test_g05_inspection_during_continuous_tracking(monkeypatch,tmp_path):
         w.select("A",20.,20.,line.t0,line.t1)
         w.configure(CFG)
         w.request_fft("B",FFT(256))
-        w.cancel_change()
+        assert w.cfg.b==FFT(256)
         assert w.pipe.product is product and w.pipe.current_law is law
         assert w.cfg.law.source==CONTINUOUS
         w.vfo["B"].adjust(1)

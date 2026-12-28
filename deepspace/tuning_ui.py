@@ -11,7 +11,7 @@ from .tracking import CONTINUOUS
 
 class Tuning:
     def init_tuning(self):
-        self.radio=self.waiting=self.change=self.gesture=self.proposed_fi=None
+        self.radio=self.waiting=self.gesture=None
         self.dial_q=None
         self.ranges=[]
         self.show_fi=False
@@ -69,25 +69,20 @@ class Tuning:
         new=station_rf(self.rf.center,profile)
         if profile==self.station and new==self.rf:
             return
-        def apply():
-            self.station=profile
-            if not self.reader and self.mode!="Fichier":
-                self.station_profile=profile
-            self.rf=new
-            self.pipe.configure(self.cfg,new,profile)
-            self.scope["A"].restore({"rf_axis":bool(new.chain)})
-            for view in self.scope.values():
-                view.reset()
-            self.band_dirty=True
-            self.show_fi=False
-            self.identify()
-            self.inspectors.get(self.inspector,self.inspector).hide()
-            self.notice.setText("Référence RF modifiée · FI conservée · aucune commande matérielle")
-            if self.reader and self.pipe.done.is_set():
-                self.replay(self.reader, *self.saved_range[1:3],cfg=self.cfg,
-                            product=self.saved_range[-1],reference=(new,profile))
-        summary=f"RF A {fmt(sky(new),4)} Hz · FI inchangée · nouvelle référence et nouveau cumul"
-        self.preview(summary,apply)
+        self.station=profile
+        if not self.reader and self.mode!="Fichier":
+            self.station_profile=profile
+        self.rf=new
+        self.pipe.configure(self.cfg,new,profile)
+        self.scope["A"].restore({"rf_axis":bool(new.chain)})
+        for view in self.scope.values():
+            view.reset()
+        self.band_dirty=True
+        self.show_fi=False
+        self.identify()
+        self.notice.setText("Référence RF modifiée · FI conservée · aucune commande matérielle")
+        if (self.reader or self.file_stream) and self.pipe.done.is_set():
+            self.reprocess(self.cfg)
 
     def epoch_q(self):
         f=self.pipe.last
@@ -119,8 +114,6 @@ class Tuning:
         if self.gesture and self.gesture[0]=="A":
             _,_,rf,_,show=self.gesture
             fi=self.target_value if show else physical(rf,self.target_value)
-        elif self.change and self.proposed_fi is not None:
-            fi=self.proposed_fi
         elif self.waiting and "center" in self.waiting[1]:
             fi=self.waiting[1]["center"]
         elif self.sim_pending is not None and not self.pipe.done.is_set():
@@ -235,11 +228,6 @@ class Tuning:
             self.chain.refresh(rf.center,q)
 
     def tune(self,key,value):
-        if self.change:
-            self.dismiss_preview()
-            self.sync_fft()
-        # Remplacer le geste en une fois. cancel_change() réafficherait la
-        # télémétrie précédente entre l'édition du nouveau chiffre et sa prise en compte.
         if self.gesture is None or key!=self.gesture[0]:
             # La loi a pu avancer depuis le dernier rafraîchissement du cadran.
             self.gesture=(key,self.dial_q,self.rf,self.cfg,self.show_fi)
@@ -287,9 +275,8 @@ class Tuning:
             if (not self.simulator or self.simulator.fs!=NARROW or self.pipe.recording
                     or changed.law.table or not suitable(changed,WIDE)):
                 raise
-            self.preview("B hors des ±10 kHz simulés · passer à 2 Méch/s avec cet accord B ? "
-                         "A inchangé, nouvelle simulation et nouveau cumul",
-                         lambda:self.simulate(changed,WIDE,self.rf,self.station,self.simulator.carrier))
+            self.simulate(changed,WIDE,self.rf,self.station,self.simulator.carrier)
+            self.notice.setText("Accord B hors des ±10 kHz · nouvelle simulation à 2 Méch/s")
 
     def plan_center(self,rf,*,offset=False):
         if not self.pipe.last:
@@ -312,19 +299,12 @@ class Tuning:
         next_rf=replace(self.rf,center=float(fi))
         if next_rf==self.rf:
             return
-        keep,auto,centered,_=self.plan_center(next_rf)
-        def apply():
-            if self.panels["A"].lock.isChecked() or self.sim_pending is not None:
-                raise ValueError("A verrouillé ou commande en attente")
-            self.simulator.request(next_rf.center,self.rf.sigma,keep,auto_center=auto)
-            self.sim_pending=next_rf.center
-            self.identify()
-        if self.protected():
-            detail=("B recentré" if centered else "Garder B en RF" if keep else "Garder l’écart IQ")
-            self.preview(f"A simulé · FI {fmt(fi,4)} Hz · {detail} · nouveau cumul",apply,fi=fi)
-        else:
-            apply()
-
+        keep,auto,_,_=self.plan_center(next_rf)
+        if self.panels["A"].lock.isChecked():
+            raise ValueError("A verrouillé")
+        self.simulator.request(next_rf.center,self.rf.sigma,keep,auto_center=auto)
+        self.sim_pending=next_rf.center
+        self.identify()
 
     def return_prediction(self):
         if self.cfg.law.bias:
@@ -347,20 +327,13 @@ class Tuning:
                              if advice is not None else "réduire B ou la durée"))
         return check
 
-    def protected(self):
-        return bool(self.pipe.recording or self.jobs or self.modes.mode.currentIndex()!=0)
-
-    def digital(self,cfg,force=False):
+    def digital(self,cfg):
         if cfg==self.cfg:
             return
-        check=self.check_band(cfg)
-        fs=self.pipe.last.fs/cfg.factor
-        summary=(f"B · q {metric(check['q_hz'],sign=True)} · bande utile {metric(.8*fs)} · "
-                 f"RBW {metric(fs/cfg.b.n)} · T {fmt(cfg.b.n/fs,5)} s · nouveau cumul")
-        if force or self.protected():
-            self.preview(summary,lambda:self.configure(cfg))
-        else:
-            self.configure(cfg)
+        if self.mode in ("Relecture F","Relecture B") and (cfg.law,cfg.factor)!=(self.cfg.law,self.cfg.factor):
+            raise ValueError("Loi et décimation fixes sur ce produit · ouvrir les IQ A")
+        self.check_band(cfg)
+        self.configure(cfg)
 
     def offset_center(self):
         """Déporter le centre matériel sans décaler la fréquence analysée."""
@@ -379,45 +352,26 @@ class Tuning:
         if self.mode!="SoapySDR" or not self.radio or not self.pipe.live or self.pipe.done.is_set():
             raise ValueError("Source en lecture seule")
         if self.waiting:
+            if self.inspector.revision==self.waiting[0]:
+                self.inspector.cancel("Accord en cours · attendre les nouveaux IQ")
             raise ValueError("Commande précédente en attente du pilote")
         keep=None
         auto=False
-        current=self.rf
-        if "center" in patch:
-            validate_range(dec(patch["center"]),self.ranges)
-            if self.panels["A"].lock.isChecked():
-                raise ValueError("Cadran A verrouillé")
-            rf=replace(current,center=patch["center"])
-            keep,auto,centered,check=self.plan_center(rf,offset=offset)
-            detail="FI "+fmt(rf.center,4)+" Hz · marge "+metric(check["margin_hz"])
-            if centered:
-                detail+=" · B recentré"
-            if offset:
-                detail=("FI "+fmt(rf.center,4)+" Hz · B maintenu à "+fmt(sky(current,self.epoch_q()),4)
-                        +" Hz · écart IQ "+metric(check["q_hz"],sign=True))
-        else:
-            detail=" · ".join(f"{key} {value}" for key,value in patch.items())
-        def send():
-            if current!=self.rf or self.pipe.done.is_set() or self.waiting:
-                raise ValueError("Accord ou source modifiés · renouvelez la demande")
-            if "center" in patch and self.panels["A"].lock.isChecked():
-                raise ValueError("Cadran A verrouillé")
-            if auto and self.modes.mode.currentIndex()!=0:
-                raise ValueError("Changement de méthode · renouvelez la demande")
-            try:
-                revision=self.radio.submit(patch,keep_sky=keep,auto_center=auto)
-                self.waiting=(revision,patch)
-                self.inspector.pending(patch)
-                self.notice.setText("Commande transmise · attente de la valeur relue par le pilote")
-                self.identify()
-            except Exception:
-                self.inspector.cancel("Commande refusée")
-                raise
-        if patch and (offset or self.protected()):
-            self.preview(detail+" · nouveau segment et cumul",send,fi=patch.get("center"))
-            self.notice.setText("Validez la proposition ci-dessus ou annulez avec Échap.")
-        else:
-            send()
+        try:
+            if "center" in patch:
+                validate_range(dec(patch["center"]),self.ranges)
+                if self.panels["A"].lock.isChecked():
+                    raise ValueError("Cadran A verrouillé")
+                rf=replace(self.rf,center=patch["center"])
+                keep,auto,_,_=self.plan_center(rf,offset=offset)
+            revision=self.radio.submit(patch,keep_sky=keep,auto_center=auto)
+        except Exception as error:
+            self.inspector.cancel(str(error))
+            raise
+        self.waiting=(revision,patch)
+        self.inspector.pending(patch)
+        self.notice.setText("Commande transmise · attente de la valeur relue par le pilote")
+        self.identify()
 
     def read_radio(self):
         if not self.radio:
@@ -456,32 +410,6 @@ class Tuning:
             self.inspector.set_source(self.source_settings,False)
             self.radio=self.waiting=None
 
-    def dismiss_preview(self):
-        self.change=self.proposed_fi=None
-        self.confirm.hide()
-        b=self.scope["B"]
-        if b.rbw.review is not None:
-            b.review_fft(None)
-
-    def preview(self,text,action,accept_label="Appliquer",*,fi=None):
-        if self.change:
-            self.dismiss_preview()
-        self.apply_change.setText(accept_label)
-        self.proposed_fi=fi
-        self.change=(self.pipe,self.cfg,action)
-        self.message.setText(text)
-        self.message.setToolTip(text)
-        self.confirm.show()
-
-    def accept_change(self):
-        if self.change:
-            pipe,cfg,action=self.change
-            self.dismiss_preview()
-            if self.pipe is not pipe or self.cfg!=cfg:
-                raise ValueError("Le contexte a changé · refaire la demande")
-            action()
-            self.adjust.setChecked(False)
-
     def cancel_change(self):
         self.debounce.stop()
         for dial in self.vfo.values():
@@ -490,7 +418,6 @@ class Tuning:
         self.gesture=None
         if not self.waiting:
             self.inspector.cancel("Modification annulée")
-        self.dismiss_preview()
         self.band_dirty=True
         if self.adjust.isChecked():
             self.adjust.setChecked(False)
@@ -502,35 +429,14 @@ class Tuning:
     def set_adjust(self,enabled):
         self.inspect.setChecked(not enabled)
         self.scope["A"].set_adjust(enabled)
-        self.notice.setText("Déplacez la bande ou ses bords, puis validez." if enabled else self.inspect.toolTip())
+        self.notice.setText("Déplacez la bande ou ses bords · accord au relâchement · Échap pour quitter" if enabled else self.inspect.toolTip())
 
     def request_fft(self,key,fft):
         f=self.pipe.last
         if not f or self.scope[key].frozen:
             self.sync_fft()
             return
-        if self.change:
-            if key=="B" and self.scope["B"].rbw.review is not None:
-                self.dismiss_preview()
-            else:
-                self.sync_fft()
-                self.message.setText("Validez ou annulez avant de changer la RBW · "+self.message.toolTip())
-                return
-        before=self.cfg.a if key=="A" else self.cfg.b
-        if fft==before:
-            self.sync_fft()
-            return
-        fs=f.fs if key=="A" else f.fs/self.cfg.factor
-        cfg=replace(self.cfg,**{key.lower():fft})
-        # Le moteur cumule aussi en arrière-plan pendant l'exploration instantanée.
-        if key=="B" and (self.protected() or self.reader or self.cfg.law.source==CONTINUOUS or
-                         (self.pipe.product and (self.cum.isChecked() or self.pipe.done.is_set()))):
-            text=(f"RBW B {metric(fs/before.n)} → {metric(fs/fft.n)} · FFT {fmt(fft.n/fs,6)} s · "
-                  "nouveau cumul B · Échap pour annuler")
-            self.preview(text,lambda:self.configure(cfg))
-            self.scope["B"].review_fft(fft,text)
-        else:
-            self.configure(cfg)
+        self.configure(replace(self.cfg,**{key.lower():fft}))
 
     def sync_fft(self):
         f=self.pipe.last

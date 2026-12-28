@@ -130,19 +130,23 @@ class ChainEditor(W.QWidget):
         footer=W.QLabel("La FI ne change pas. Aucun ordre à la PLL. Désactivez la conversion si la source fournit déjà la RF ciel.")
         footer.setWordWrap(True)
         box.addWidget(footer)
-        self.apply=W.QPushButton("Appliquer à la lecture RF",objectName="chainApply")
-        box.addWidget(self.apply)
-        self.apply.clicked.connect(self.accept)
-        for line in (self.up,self.test,self.name):
-            line.textChanged.connect(self.preview)
-        self.swap.toggled.connect(self.preview)
-        self.on.toggled.connect(self.preview)
-        self.grid.itemChanged.connect(self.preview)
+        # Only edits trigger a submission. Telemetry and profile loads also
+        # refresh the preview, but must never reconfigure the pipeline.
+        self._loading=False
+        self.debounce=C.QTimer(self,interval=180,singleShot=True)
+        self.debounce.timeout.connect(self.submit)
+        self.test.textChanged.connect(self.preview)
+        self.up.textEdited.connect(self.edited)
+        self.name.editingFinished.connect(self.edited)
+        self.swap.toggled.connect(self.edited)
+        self.on.toggled.connect(self.edited)
+        self.grid.itemChanged.connect(self.edited)
         self.load(legacy({}))
 
     def band_x(self):
         self.load(dict(name="Bande X · PLL 7,1 GHz",enabled=True,
                   stages=[dict(nominal="7,1 GHz",sign=1,correction="0",reference="",error=None)]))
+        self.edited()
 
     def add(self,stage):
         with C.QSignalBlocker(self.grid):
@@ -154,11 +158,11 @@ class ChainEditor(W.QWidget):
                     sign.addItems(["Basse · OL + FI","Haute · OL − FI"])
                     sign.setCurrentIndex(0 if stage.get("sign",1)==1 else 1)
                     self.grid.setCellWidget(n,i,sign)
-                    sign.currentIndexChanged.connect(self.preview)
+                    sign.currentIndexChanged.connect(self.edited)
                 else:
                     value=stage.get(key)
                     self.grid.setItem(n,i,W.QTableWidgetItem(str(value if value is not None else "0" if i==1 else "")))
-        self.preview()
+        self.edited()
 
     def move(self,direction):
         i=self.grid.currentRow()
@@ -174,21 +178,27 @@ class ChainEditor(W.QWidget):
         s[i],s[j]=s[j],s[i]
         self.load(d)
         self.grid.selectRow(j)
+        self.edited()
 
     def remove(self):
         if self.grid.currentRow()>=0:
             self.grid.removeRow(self.grid.currentRow())
-            self.preview()
+            self.edited()
 
     def load(self,profile):
-        self.grid.setRowCount(0)
-        self.name.setText(profile.get("name","Direct"))
-        self.on.setChecked(bool(profile.get("enabled")))
-        self.swap.setChecked(profile.get("sigma",1)==-1)
-        self.up.setText(str(profile.get("upstream",0)))
-        self.test.clear()
-        for stage in profile.get("stages",()):
-            self.add(stage)
+        self.debounce.stop()
+        self._loading=True
+        try:
+            self.grid.setRowCount(0)
+            self.name.setText(profile.get("name","Direct"))
+            self.on.setChecked(bool(profile.get("enabled")))
+            self.swap.setChecked(profile.get("sigma",1)==-1)
+            self.up.setText(str(profile.get("upstream",0)))
+            self.test.clear()
+            for stage in profile.get("stages",()):
+                self.add(stage)
+        finally:
+            self._loading=False
         self.preview()
 
     def values(self):
@@ -227,11 +237,19 @@ class ChainEditor(W.QWidget):
                 if self.test.text().strip():
                     txt+="\nFI à demander   "+fmt(physical(rf,frequency(self.test.text())),6)+" Hz"
             self.info.setText(txt)
-            self.apply.setEnabled(True)
         except (ValueError,ArithmeticError) as error:
             self.info.setText(str(error))
-            self.apply.setEnabled(False)
 
-    def accept(self):
-        if self.apply.isEnabled():
-            self.submitted.emit(self.values())
+    def edited(self,*_):
+        if not self._loading:
+            self.preview()
+            self.debounce.start()
+
+    def submit(self):
+        try:
+            profile=self.values()
+            station_rf(self.center,profile)
+        except (ValueError,ArithmeticError) as error:
+            self.info.setText(str(error))
+            return
+        self.submitted.emit(profile)

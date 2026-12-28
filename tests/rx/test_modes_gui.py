@@ -5,6 +5,7 @@ from time import monotonic
 
 import numpy as np
 from PyQt5 import QtCore as C, QtWidgets as W
+from PyQt5.QtTest import QTest
 import pytest
 
 from deepspace import mode_analysis as calc
@@ -16,9 +17,10 @@ from deepspace.pipeline import Pipeline
 from deepspace.research_ui import WeightList
 from deepspace.storage import Reader,Writer
 from deepspace.timeline import simulation
+from deepspace.tuning_ui import Tuning
 
 
-class Window(W.QMainWindow):
+class Window(Tuning,W.QMainWindow):
     def __init__(self,tmp):
         super().__init__()
         self.sessions = tmp/"sessions"
@@ -278,6 +280,91 @@ def test_weight_edits_are_numeric_and_exclusions_explicit(ui):
     assert panel.values()=={1:.5,0:0.}
 
 
+def test_weights_update_on_each_edit_and_reject_stale_panel(ui,monkeypatch):
+    w,m = ui
+    panels = []
+    def show(title,editor,side):
+        panels.append(editor)
+        editor.show()
+        return editor
+    monkeypatch.setattr(w,"inspect_widget",show,raising=False)
+    m.mode.setCurrentText(calc.DSN)
+    m.duration.setText("8")
+    m.fields["chunk"].setText("1")
+    m._weight_editor()
+    editor = panels[-1]
+    model = editor.model
+    assert editor.action.text()=="Fermer"
+    assert model.setData(model.index(1,2),"0,5",C.Qt.EditRole)
+    assert m.weights=={1:.5}
+    assert model.setData(model.index(0,3),C.Qt.Checked,C.Qt.CheckStateRole)
+    assert m.weights=={1:.5,0:0.} and not w.jobs
+    editor.action.click()
+    m._weight_editor()
+    editor = panels[-1]
+    assert editor.values()==m.weights
+    m.duration.setText("6")
+    assert editor.model.setData(editor.model.index(0,2),"2",C.Qt.EditRole)
+    assert not m.weights and not editor.isVisible() and not w.jobs and not w.errors
+
+
+def test_b_live_fields_follow_external_changes_and_ignore_programmatic_edits(ui):
+    w,m = ui
+    m.show_page("Avancé")
+    rate, duration = m.fields["rate"],m.fields["coherent"]
+    assert float(rate.text())==2000 and float(duration.text())==.5
+    assert not m.body.findChild(W.QPushButton,"applyVirtualRate")
+    assert not m.body.findChild(W.QPushButton,"applyModeLaw")
+    rate.setText("3500")
+    rate.editingFinished.emit()
+    assert not w.changes
+    rate.selectAll()
+    QTest.keyClicks(rate,"4000")
+    m.refresh()
+    assert not w.changes
+    QTest.keyClick(rate,C.Qt.Key_Return)
+    assert w.cfg.factor==5 and w.cfg.b.n==2000 and len(w.changes)==1
+    duration.selectAll()
+    QTest.keyClicks(duration,"0,25")
+    QTest.keyClick(duration,C.Qt.Key_Return)
+    assert w.cfg.b.n==1000 and len(w.changes)==2
+    w.cfg = replace(w.cfg,b=FFT(4000),law=Law(132.5))
+    m.refresh()
+    assert float(duration.text())==1 and "RBW 1 Hz" in m.metrics.text()
+    assert m.kind.currentText()=="Fixe" and float(m.fields["q"].text())==132.5
+    assert len(w.changes)==2 and not w.errors and not w.jobs
+    saved = m.profile()
+    saved["methods"][m.active]["fields"].update(rate="100",coherent="100",law="Pente",q="8")
+    m.restore(saved)
+    assert float(m.fields["rate"].text())==4000 and float(m.fields["coherent"].text())==1
+    assert m.kind.currentText()=="Fixe" and len(w.changes)==2
+
+
+def test_live_law_validates_user_edits_and_never_opens_table_on_restore(ui):
+    w,m = ui
+    m.show_page("Doppler")
+    assert m.kind.currentText()=="Pente"
+    QTest.keyClick(m.kind,C.Qt.Key_Up)
+    assert m.kind.currentText()=="Fixe" and w.cfg.law==Law(3120.) and len(w.changes)==1
+    q = m.fields["q"]
+    q.selectAll()
+    QTest.keyClicks(q,"3123,25")
+    assert len(w.changes)==1
+    QTest.keyClick(q,C.Qt.Key_Return)
+    assert w.cfg.law==Law(3123.25)
+    QTest.keyClick(m.kind,C.Qt.Key_Down)
+    slope = m.fields["slope"]
+    slope.selectAll()
+    QTest.keyClicks(slope,"-0,1")
+    QTest.keyClick(slope,C.Qt.Key_Return)
+    assert w.cfg.law==Law(3123.25,-.1) and not w.errors
+    q.selectAll()
+    QTest.keyClicks(q,"99999999")
+    QTest.keyClick(q,C.Qt.Key_Return)
+    assert "Hors bande" in w.notice.text()
+    assert w.cfg.law==Law(3123.25,-.1) and not w.jobs
+
+
 def test_target_proposal_and_explicit_law_only(ui):
     w,m = ui
     m.mode.setCurrentText(calc.DSN)
@@ -297,9 +384,9 @@ def test_target_proposal_and_explicit_law_only(ui):
     assert m.duration.text()=="7" and m.fields["span"].text()=="40"
     m._suggest()
     assert m.duration.text()=="6" and m.fields["span"].text()=="42"
-    m._nominal()
-    assert float(m.fields["q"].text())==3120 and not w.changes
-    m._apply_law()
+    assert not w.changes
+    m.body.findChild(W.QPushButton,"useNominal").click()
+    assert float(m.fields["q"].text())==3120
     assert len(w.changes)==1 and w.cfg.law==Law(3120.)
     m.restore(saved)
     assert w.cfg.law==Law(3120.) and len(w.changes)==1

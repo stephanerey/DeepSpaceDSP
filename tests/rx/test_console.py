@@ -87,7 +87,7 @@ def test_saved_2m_profile_and_simulation_offsets(app,tmp_path):
         a.adjust(-10000)
         wait(w,lambda:w.pipe.last.center==99990000 and w.pipe.product
              and w.pipe.product.row.acquisition.rf.center==99990000)
-        assert not w.change and not w.confirm.isVisible()
+        assert not w.findChild(W.QAbstractButton,'applyChange')
         assert a.value==8399990000 and w.pipe.keep_sky
         first=next(f for f in w.pipe.history if f.center==99990000)
         assert first.meta["simulation_transition"]["b_centered"]
@@ -96,10 +96,7 @@ def test_saved_2m_profile_and_simulation_offsets(app,tmp_path):
         w.demo()
         wait(w,lambda:w.pipe.product is not None)
         b.adjust(100000)
-        wait(w,lambda:w.change)
-        assert "2 Méch/s" in w.message.text()
-        w.accept_change()
-        wait(w,lambda:w.pipe.product is not None)
+        wait(w,lambda:w.pipe.last and w.pipe.last.fs==2e6 and w.pipe.product is not None)
         assert w.pipe.last.fs==2e6 and w.rf.center==100e6 and w.cfg.law.bias==100000
     finally:
         w.close()
@@ -209,10 +206,8 @@ def test_g05_g06_g11_table_and_independent_fft(window):
     assert p.revision==rev and p.product.first==old.first
     assert w.cfg.law==law
     w.request_fft("B",FFT(2000))
-    w.cancel_change()
-    assert p.revision==rev and w.cfg.b.n==1000
-    w.request_fft("B",FFT(2000))
-    w.accept_change()
+    assert p.revision==rev+1 and w.cfg.b.n==2000
+    w.request_fft("B",FFT(2000))  # Idempotent, y compris si une table pilote B.
     wait(w,lambda:p.revision==rev+1 and p.product and p.product.row.acquisition.cfg.b.n==2000)
     assert w.cfg.a.n==4000 and p.previous[-1].first==old.first
     assert len([m for t,m in p.log if "· processing " in m])==3
@@ -223,63 +218,81 @@ def test_g05_g06_g11_table_and_independent_fft(window):
     assert w.cfg.law==law
     w.adjust.setChecked(True)
     w.band(w.epoch_q()-900,w.epoch_q()+1100)
-    assert w.change and w.cfg.law==law
+    assert w.cfg.law==replace(law,bias=100) and w.cfg.factor==10
     w.cancel_change()
-    assert not w.adjust.isChecked() and w.cfg.law==law
+    assert not w.adjust.isChecked() and w.cfg.law.bias==100
 
 
-def test_rbw_review_tracks_active_grid_and_replaces_stale_request(window):
+def test_rbw_updates_during_cumulative_and_specialized_mode(window):
     w=window
     b=w.scope["B"]
+    w.modes.mode.setCurrentIndex(1)
     b.mode.setCurrentText("Cumul B")
     old=w.cfg
+    rev=w.pipe.revision
     assert w.pipe.product and b.rbw.value.text()=="RBW 2 Hz"
     b.rbw.finer.click()
-    assert b.rbw.value.text()=="RBW 2 Hz" and "1 Hz" in b.fft_label.text()
-    wait(w,lambda:w.change)
-    assert b.fft_apply.isVisible() and "1 Hz" in b.fft_apply.text()
-    assert b.rbw.value.text()=="RBW 2 Hz" and w.pipe.cfg==old
-    # Revenir à la valeur active doit aussi retirer le bandeau précédent.
     b.rbw.wider.click()
-    assert not w.change and not w.confirm.isVisible() and not b.fft_apply.isVisible()
-    w.accept_change()
-    assert w.pipe.cfg==old and b.rbw.review is None
+    QtTest.QTest.qWait(200)
+    assert w.pipe.cfg==old and w.pipe.revision==rev
     b.rbw.finer.click()
-    wait(w,lambda:w.change)
     b.rbw.finer.click()
-    assert w.change is None
-    wait(w,lambda:w.change)
-    assert "500 mHz" in b.fft_apply.text()
-    w.cancel_change()
-    assert w.cfg==old and b.rbw.review is None and b.fft_label.isVisible()
+    wait(w,lambda:w.cfg.b.n==4000)
+    assert w.pipe.revision==rev+1 and b.rbw.value.text()=="RBW 500 mHz"
+    assert not w.findChild(W.QAbstractButton,"applyFftB")
+    assert not w.findChild(W.QAbstractButton,"applyChange")
     b.rbw.propose(FFT(40_000))
-    wait(w,lambda:w.change)
-    assert "50 mHz" in b.fft_apply.text() and b.rbw.value.text()=="RBW 2 Hz"
-    b.fft_apply.click()
-    assert not w.change and w.pipe.cfg.b.n==40_000 and b.rbw.value.text()=="RBW 50 mHz"
+    wait(w,lambda:w.pipe.cfg.b.n==40_000)
+    assert b.rbw.value.text()=="RBW 50 mHz"
     assert b.curve.xData is None and b.image.image is None
     w.tick()
     assert "reste" in b.fft_label.text() and "20 s" in b.status.text()
     assert 18 < w.pipe.remaining["B"] <= 20
-    assert not b.fft_apply.isVisible() and b.fft_label.isVisible()
+    b.rbw.propose(old.b)
+    wait(w,lambda:b.last and b.last.enbw==pytest.approx(3.))
+    assert w.cfg==old and w.pipe.revision==rev+3
 
 
-def test_rbw_recording_keeps_protection_in_instantaneous_mode(window):
+def test_rbw_while_recording_keeps_writer_and_earlier_product(window):
     w=window
     b=w.scope["B"]
     b.mode.setCurrentText("Instantané")
     w.begin_record("A")
-    old=w.cfg
+    capture=w.pipe.recording
+    old=w.pipe.product
     try:
         b.rbw.finer.click()
-        wait(w,lambda:w.change)
-        assert w.pipe.cfg==old and b.fft_apply.isVisible()
+        wait(w,lambda:w.pipe.product and w.pipe.product.row.acquisition.cfg.b.n==2000)
+        assert w.pipe.recording is capture and w.pipe.cfg.b.n==2000
+        assert w.pipe.previous[-1].first==old.first
+        b.rbw.finer.click()
         b.freeze()
-        assert not w.change and b.rbw.review is None
+        QtTest.QTest.qWait(200)
         b.freeze(False)
-        assert w.pipe.cfg==old and b.rbw.value.text()=="RBW 2 Hz"
+        assert w.pipe.cfg.b.n==2000 and b.rbw.value.text()=="RBW 1 Hz"
     finally:
         w.pipe.end_record()
+
+
+def test_rf_conversion_submits_only_valid_edits(window):
+    w=window
+    rev=w.pipe.revision
+    fi=w.rf.center
+    chain=w.chain
+    chain.load(w.station)
+    chain.refresh(fi,0)
+    chain.test.setText("8,4 GHz")
+    QtTest.QTest.qWait(230)
+    assert w.pipe.revision==rev
+    chain.preset.click()
+    wait(w,lambda:w.pipe.revision>rev)
+    assert w.rf.center==fi and sky(w.rf)==Decimal(str(fi))+7100_000_000
+    chain.grid.item(0,0).setText("invalide")
+    QtTest.QTest.qWait(230)
+    assert w.pipe.revision==rev+1
+    chain.grid.item(0,0).setText("7,2 GHz")
+    wait(w,lambda:w.pipe.revision==rev+2)
+    assert w.rf.center==fi and sky(w.rf)==Decimal(str(fi))+7200_000_000
 
 
 def test_g06_epoch_and_locked_dial(window):
@@ -361,7 +374,7 @@ def test_auto_center_only_outside_the_effective_passband():
     assert retuned_law(f,replace(cfg,law=expired),old,new,True)==(rebase(expired,old,new),False)
 
 
-def test_g13_g14_burst_preview_and_readback(window):
+def test_g13_g14_burst_while_recording_and_readback(window):
     w=window
     rf=RF(1300e6,((7100e6,1),))
     link=RadioLink()
@@ -379,9 +392,8 @@ def test_g13_g14_burst_preview_and_readback(window):
     w.begin_record()
     for _ in range(5):
         a.adjust(25000)
-    wait(w,lambda:w.change)
-    assert link.take() is None
-    w.accept_change()
+    wait(w,lambda:w.waiting)
+    assert w.pipe.recording
     assert link.take()==(1,{"center":1300125000})
     assert link.take() is None
     assert a.value==8400125000 and a.readonly
@@ -405,3 +417,57 @@ def test_g14_correction_and_archive(window,tmp_path):
     assert w.vfo["B"].value==Decimal("8400122067.36")
     assert w.station==profile and w.station_profile==legacy({})
     assert w.radio is None
+    updated=legacy(dict(chain=((7200e6,1),)))
+    old=w.pipe.product
+    assert old is not None
+    w.convert(updated)
+    wait(w,w.pipe.done.is_set)
+    assert any(product is old for product in w.pipe.previous)
+    w.request_fft("B",FFT(512))
+    wait(w,w.pipe.done.is_set)
+    assert w.station==updated and w.rf==station_rf(1300e6,updated)
+    assert w.pipe.product.row.acquisition.cfg.b.n==512
+    assert any(product is old for product in w.pipe.previous)
+
+
+def test_finished_iq_file_reconfigures_without_reopening_dialog(window,monkeypatch):
+    from deepspace import formats
+    w=window
+    opened=[]
+    def stream(path):
+        opened.append(path.name)
+        return simulation(seconds=1.5,block=2000)
+    monkeypatch.setattr(formats,"iter_wav",stream)
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *a:("sample.wav",""))
+    w.open_file()
+    wait(w,lambda:w.mode=="Fichier" and w.pipe.done.is_set())
+    old=w.pipe.product
+    w.request_fft("B",FFT(512))
+    wait(w,w.pipe.done.is_set)
+    assert w.pipe.product.row.acquisition.cfg.b.n==512
+    assert any(product is old for product in w.pipe.previous)
+    assert opened==["sample.wav","sample.wav"]
+
+
+@pytest.mark.parametrize("product",["F","B"])
+def test_decimated_replay_rbw_and_time_grid(window,product):
+    from deepspace.pipeline import Pipeline
+    w=window
+    path=w.sessions/"decimated"
+    source=Pipeline(Config())
+    source.record(path,"AFBS",dict(provenance="simulation"))
+    source.start(simulation(seconds=3,block=20000))
+    assert source.done.wait(6) and not source.error
+    w.speed.setCurrentIndex(w.speed.count()-1)
+    w.replay(path,cfg=Config(Law(100.),10,b=FFT(512)),product=product)
+    wait(w,w.pipe.done.is_set)
+    assert w.cfg.law==Law() and w.cfg.factor==1 and w.cfg.b.n==512
+    w.request_fft("B",FFT(256))
+    wait(w,w.pipe.done.is_set)
+    assert w.cfg.b.n==256 and w.pipe.product.row.acquisition.cfg==w.cfg
+    w.request_fft("A",FFT(512))
+    wait(w,lambda:not w.jobs)
+    row=w.scope["A"].last
+    assert row is not None and len(row.hz)==512
+    assert 0<row.t1<=w.pipe.last.t0+len(w.pipe.last.iq)/w.pipe.last.fs
+    assert row.t1-row.t0==pytest.approx(512/w.pipe.last.fs)

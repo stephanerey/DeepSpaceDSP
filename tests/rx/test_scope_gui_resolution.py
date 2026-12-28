@@ -90,9 +90,36 @@ def test_input_limits_and_advanced_editor(scopes):
     dlg.overlap.setValue(4000)
     assert dlg.fft == FFT(8000, pad=4, overlap=4000)
     dlg.n.setValue(2000)
-    assert dlg.fft is None and not dlg.buttons.button(W.QDialogButtonBox.Ok).isEnabled()
+    assert dlg.fft is None and dlg.buttons.button(W.QDialogButtonBox.Ok) is None
     dlg.reject()
     assert a.displayed_fft == (2.e6, FFT(2000))
+
+
+def test_fft_editor_continuous_readback_and_invalid_input(scopes):
+    _, b = scopes
+    requests = []
+    def receive(fft):
+        requests.append(fft)
+        b.set_fft(2000, fft)
+    b.fftRequested.connect(receive)
+    b.rbw.edit()
+    dlg = b.rbw.editor
+    dlg.rbw.selectAll()
+    QTest.keyClicks(dlg.rbw, "0,05 Hz")
+    QTest.qWait(240)
+    assert requests == [FFT(40_000)] and dlg.isVisible()
+    assert dlg.rbw.hasFocus() and b.rbw.value.text() == "RBW 50 mHz"
+    dlg.pad.setValue(2)
+    dlg.overlap.setValue(50_000)
+    QTest.qWait(240)
+    assert len(requests) == 1 and dlg.fft is None
+    dlg.overlap.setValue(2000)
+    dlg.window.setCurrentIndex(dlg.window.findData("blackman"))
+    QTest.qWait(240)
+    assert requests[-1] == FFT(40_000,"blackman",2,2000)
+    assert len(requests) == 2 and dlg.isVisible()
+    b.set_fft(1000, FFT(500))
+    assert b.rbw.editor is None
 
 
 def test_keyboard_wheel_burst_cancel_and_readback(scopes):

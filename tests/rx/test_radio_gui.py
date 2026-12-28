@@ -7,7 +7,7 @@ from time import monotonic
 from types import SimpleNamespace
 
 import pytest
-from PyQt5 import QtTest, QtWidgets as W
+from PyQt5 import QtCore as C, QtTest, QtWidgets as W
 from deepspace import adapters, soapy_native as native
 from deepspace.live import open_live
 from deepspace.radio import RadioLink, validate
@@ -315,8 +315,14 @@ def test_inspector_typed_controls_and_late_reply(api,desktop):
     assert not ui.controls["options.bias"].isEnabled() and not ui.controls["gain"].isEnabled()
     assert ui.controls["channel_options.bias"].read()==2
     assert "clock" not in ui.controls
-    ui.apply.click()
+    assert ui.start.isVisible() and not ui.findChild(W.QPushButton,"radio.apply")
+    ui.start.click()
     assert starts[0]["soapy"]["settings"]=={}
+    QtTest.QTest.keyClick(ui.controls["agc"],C.Qt.Key_Up)
+    QtTest.QTest.keyClick(ui.controls["gain"],C.Qt.Key_Up)
+    assert not intents and len(starts)==1
+    ui.start.click()
+    assert starts[1]["soapy"]["settings"]=={"agc":False,"gain":30.5}
     assert not api[0].writes
     ui.set_source(source(),True)
     link = RadioLink()
@@ -328,21 +334,23 @@ def test_inspector_typed_controls_and_late_reply(api,desktop):
     assert not quick.buttons["gain"].isEnabled() and quick.buttons["fs"].isVisible()
     assert not ui.probe.isEnabled() and not intents
     assert all(b.geometry().right()<quick.width() for b in quick.buttons.values())
+    assert not ui.start.isVisible() and not ui.restart.isVisible()
     ui.controls["options.bias"].click()
-    ui.apply.click()
     assert intents==[{"options":{"bias":True}}]
     ui.pending(intents[-1])
-    assert not ui.apply.isEnabled() and not quick.buttons["agc"].isEnabled()
+    assert not ui.refresh.isEnabled() and not quick.buttons["agc"].isEnabled()
     assert not ui.update_state(dict(ready,session="other",revision=1))
     ui.cancel()
     ui.refresh.click()
     assert intents[-1]=={}
     ui.show_chain()
-    assert ui.tabs.currentWidget()==ui.chain and not ui.apply.isVisible()
+    assert ui.tabs.currentWidget()==ui.chain and not ui.refresh.isVisible()
     ui.show_diagnostic()
     assert ui.tabs.currentWidget()==ui.raw and "channel_options" in ui.raw.toPlainText()
     ui.show_radio()
     assert ui.update_state(dict(ready,revision=1,restart=True,requested={"fs":1e6}))
+    assert ui.restart.isVisible() and "Appliquer" not in ui.restart.text()
+    assert ui.readers["fs"]()==1e6 and ui.values["fs"]==2e6
     ui.restart.click()
     assert starts[-1]["fs"]==1e6 and "options" not in starts[-1]["soapy"]["settings"]
     ui.set_source(source(),True)
@@ -350,6 +358,124 @@ def test_inspector_typed_controls_and_late_reply(api,desktop):
     assert not ui.update_state(dict(ready,revision=2))
     assert not api[-1].writes
     frames.close()
+
+
+def test_inspector_live_edits_and_readback(api,desktop):
+    """Un geste complet produit une seule commande, y compris à la perte de focus."""
+    app,ui,quick = desktop
+    link = RadioLink()
+    frames = adapters.soapy_frames(Event(),link=link)
+    intents = []
+    ui.requested.connect(intents.append)
+    ui.requested.connect(ui.pending)
+    ui.set_source(source(),True)
+
+    def receive(expected=None):
+        if expected is not None:
+            assert ui.busy and intents==[expected]
+            link.submit(intents.pop())
+        next(frames)
+        ack, = link.poll()
+        assert ui.update_state(ack)
+        app.processEvents()
+        assert not ui.busy and not intents
+
+    try:
+        receive()
+        QtTest.QTest.keyClick(ui.controls["agc"],C.Qt.Key_Up)
+        assert not ui.controls["gain"].isEnabled()
+        receive({"agc":False})
+        gain = ui.controls["gain"]
+        assert gain.isEnabled() and quick.buttons["gain"].isEnabled()
+        gain.setFocus()
+        gain.selectAll()
+        QtTest.QTest.keyClicks(gain,"24,5")
+        assert not intents
+        ui.controls["center"].setFocus()
+        receive({"gain":24.5})
+        ui.controls["gain"].setFocus()
+        QtTest.QTest.keyClick(ui.controls["gain"],C.Qt.Key_Up)
+        receive({"gain":25.})
+        assert ui.controls["gain"].hasFocus()
+        assert api[0].writes==[(1,0,False),(1,0,24.5),(1,0,25.)]
+
+        center = ui.controls["center"]
+        center.setFocus()
+        center.selectAll()
+        QtTest.QTest.keyClicks(center,"200010001")
+        assert not intents
+        QtTest.QTest.keyClick(center,C.Qt.Key_Return)
+        receive({"center":200010001})
+        assert ui.controls["center"].text()=="200010000,25" and "arrondi" in ui.status.text()
+
+        quick._menu("gain")
+        menu = quick.buttons["gain"].menu()
+        edit = menu.findChild(W.QLineEdit,"quickEdit.gain")
+        assert not menu.findChild(W.QPushButton,"quickApply.gain")
+        QtTest.QTest.keyClick(edit,C.Qt.Key_Down)
+        receive({"gain":24.5})
+        QtTest.QTest.keyClick(ui.controls["agc"],C.Qt.Key_Down)
+        receive({"agc":True})
+        assert not ui.controls["gains.Indice LNA"].isEnabled() and not quick.buttons["gain"].isEnabled()
+    finally:
+        frames.close()
+
+
+def test_inspector_invalid_input_refusal_restart_and_stale_editor(api,desktop,monkeypatch):
+    app,ui,_ = desktop
+    monkeypatch.setattr(Driver,"getSampleRateRange",
+                        lambda *args:[native.Range(1e6,2e6,1000)],raising=False)
+    link = RadioLink()
+    frames = adapters.soapy_frames(Event(),link=link)
+    intents, starts = [],[]
+    ui.requested.connect(intents.append)
+    ui.requested.connect(ui.pending)
+    ui.startRequested.connect(starts.append)
+    ui.set_source(source(),True)
+    try:
+        next(frames)
+        assert ui.update_state(link.poll()[0])
+        center = ui.controls["center"]
+        center.setFocus()
+        center.selectAll()
+        QtTest.QTest.keyClicks(center,"900000000")
+        QtTest.QTest.keyClick(center,C.Qt.Key_Return)
+        assert not intents and "invalide" in ui.status.text()
+        assert ui.controls["center"].text()=="200000000"
+
+        def refuse(*args):
+            raise RuntimeError("Polarisation refusée")
+        api[0].writeSetting = refuse
+        ui.controls["options.bias"].click()
+        assert intents==[{"options":{"bias":True}}]
+        link.submit(intents.pop())
+        next(frames)
+        assert ui.update_state(link.poll()[0])
+        assert "Polarisation refusée" in ui.status.text()
+        assert not ui.controls["options.bias"].isChecked() and not ui.restart.isVisible()
+
+        rate = ui.controls["fs"].lineEdit()
+        rate.setFocus()
+        rate.selectAll()
+        QtTest.QTest.keyClicks(rate,"1500000")
+        assert not intents
+        QtTest.QTest.keyClick(rate,C.Qt.Key_Return)
+        assert intents==[{"fs":1.5e6}]
+        link.submit(intents.pop())
+        next(frames)
+        assert ui.update_state(link.poll()[0])
+        assert ui.restart.isVisible() and not starts and not api[0].writes
+        ui.restart.click()
+        assert starts[0]["fs"]==1.5e6
+        center = ui.controls["center"]
+        center.setFocus()
+        center.selectAll()
+        QtTest.QTest.keyClicks(center,"200100000")
+        ui.set_source(source(),True)
+        app.processEvents()
+        assert not intents and not api[0].writes
+    finally:
+        frames.close()
 
 
 def test_delayed_probe_cannot_apply_to_new_channel(desktop,monkeypatch):
@@ -656,7 +782,7 @@ def test_live_console_at_137mhz(api,desktop,tmp_path,monkeypatch):
         a.change_digit(4)
         QtTest.QTest.keyClick(a,C.Qt.Key_Up)
         wait_until(app,lambda:w.waiting is None and w.rf.center==137010000)
-        assert not w.change and a.value==137010000 and b.value==137e6
+        assert a.value==137010000 and b.value==137e6
         assert w.cfg.law.q==-10000
         QtTest.QTest.keyClick(a,C.Qt.Key_Down)
         wait_until(app,lambda:w.waiting is None and w.rf.center==137e6)
@@ -667,15 +793,14 @@ def test_live_console_at_137mhz(api,desktop,tmp_path,monkeypatch):
         a.change_digit(6)
         QtTest.QTest.keyClick(a,C.Qt.Key_Up)
         wait_until(app,lambda:w.waiting is None and w.rf.center==138e6 and a.value==b.value==138e6)
-        assert not w.change and not w.confirm.isVisible() and not w.apply_change.isVisible()
+        assert not w.findChild(W.QAbstractButton,"applyChange")
         assert b.value==138e6 and w.cfg.law.q==0 and w.pipe.keep_sky
         assert api[0].writes==[(1,0,138e6)]
         w.health_panel()
         assert w.panels["A"].avoid.isEnabled() and w.shift_iq.isEnabled()
         w.shift_iq.click()
         assert not w.inspectors[w.clock_panel].isVisible()
-        assert w.change and len(api[0].writes)==1
-        w.apply_change.click()
+        assert w.waiting or len(api[0].writes)==2
         wait_until(app,lambda:w.waiting is None and a.value==138010000)
         assert b.value==138e6 and w.cfg.law.q==-10000
         b.adjust(1)
@@ -742,16 +867,16 @@ def test_live_console_recenters_b_after_readback(api,desktop,tmp_path,monkeypatc
         a,b = w.vfo.values()
         assert a.value==b.value==136_900_000
         assert w.pipe.last.fs==2_000_000 and w.pipe.last.meta["bandwidth_hz"]==1_536_000
-        assert w.pipe.keep_sky and not w.protected()
+        assert w.pipe.keep_sky and not w.pipe.recording
         b.change_digit(5)
         QtTest.QTest.keyClick(b,C.Qt.Key_Up)
         wait_until(app,lambda:b.value==137_000_000 and w.epoch_q()==100_000)
         assert not api[0].writes and a.value==136_900_000
         a.change_digit(6)
         QtTest.QTest.keyClick(a,C.Qt.Key_Down)
-        wait_until(app,lambda:sent.is_set() or w.change)
+        wait_until(app,lambda:sent.is_set())
         assert sent.is_set() and w.waiting
-        assert not w.change and not w.confirm.isVisible() and not w.apply_change.isVisible()
+        assert not w.findChild(W.QAbstractButton,"applyChange")
         assert api[0].writes==[(1,0,135_900_000)]
         assert w.rf.center==136_900_000 and b.value==137_000_000 and w.epoch_q()==100_000
 
@@ -759,7 +884,7 @@ def test_live_console_recenters_b_after_readback(api,desktop,tmp_path,monkeypatc
         wait_until(app,lambda:w.waiting is None and a.value==b.value==effective)
         assert w.rf.center==w.pipe.last.center==effective
         assert w.cfg.law.q==w.epoch_q()==0 and w.pipe.keep_sky
-        assert not w.change and not w.confirm.isVisible() and not w.apply_change.isVisible()
+        assert not w.findChild(W.QAbstractButton,"applyChange")
         wait_until(app,lambda:w.pipe.product and w.pipe.product.row.acquisition.rf.center==effective)
         assert w.pipe.product.row.q==0 and not w.pipe.reason and not w.pipe.error
         assert api[0].writes==[(1,0,135_900_000)]

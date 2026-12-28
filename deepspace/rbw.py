@@ -104,6 +104,8 @@ def describe(fs, fft):
 
 class FFTEditor(W.QDialog):
     """Tune the same integer window via a requested bandwidth, N, or T."""
+    changed = C.pyqtSignal(object)
+
     def __init__(self, parent, fs, fft):
         super().__init__(parent)
         self.setWindowTitle("Résolution du spectre " + parent.channel)
@@ -137,11 +139,10 @@ class FFTEditor(W.QDialog):
         self.report.setWordWrap(True)
         self.report.setMinimumHeight(98)
         outer.addWidget(self.report)
-        self.buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
-        self.buttons.button(W.QDialogButtonBox.Cancel).setText("Annuler")
-        self.buttons.button(W.QDialogButtonBox.Ok).setText("Proposer")
-        self.buttons.accepted.connect(self.accept)
-        self.buttons.rejected.connect(self.reject)
+        self.buttons = W.QDialogButtonBox(W.QDialogButtonBox.Close)
+        self.buttons.button(W.QDialogButtonBox.Close).setText("Fermer")
+        self.buttons.button(W.QDialogButtonBox.Close).setAutoDefault(False)
+        self.buttons.rejected.connect(self.close)
         outer.addWidget(self.buttons)
         self.rbw.textEdited.connect(lambda: self.sync("rbw"))
         self.time.textEdited.connect(lambda: self.sync("time"))
@@ -175,18 +176,17 @@ class FFTEditor(W.QDialog):
         except (ValueError, OverflowError) as error:
             self.fft = None
             self.report.setText(str(error))
-        self.buttons.button(W.QDialogButtonBox.Ok).setEnabled(self.fft is not None)
+        self.changed.emit(self.fft)
 
 
 class RBWControl(W.QWidget):
     fftRequested = C.pyqtSignal(object)
     preview = C.pyqtSignal(str)
-    reviewCancelled = C.pyqtSignal()
 
     def __init__(self, channel):
         super().__init__()
         self.channel = channel
-        self.fs = self.fft = self.proposal = self.editor = self.review = None
+        self.fs = self.fft = self.proposal = self.editor = None
         self.timer = C.QTimer(self, singleShot=True, interval=150)
         self.timer.timeout.connect(self.send)
         self.delta = 0
@@ -234,9 +234,8 @@ class RBWControl(W.QWidget):
         super().focusOutEvent(event)
 
     def set_fft(self, fs, fft):
-        if self.review is not None and (fs, fft) != (self.fs, self.fft):
-            self.reviewCancelled.emit()
-        if self.editor is not None and (fs, fft) != (self.fs, self.fft):
+        if (self.editor is not None and (fs, fft) != (self.fs, self.fft)
+                and (fs, fft) != (self.editor.fs, self.editor.fft)):
             self.editor.reject()
         self.fs, self.fft = fs, fft
         self.waiting = False
@@ -247,17 +246,8 @@ class RBWControl(W.QWidget):
         self.proposal = None
         self.refresh()
 
-    def set_review(self, fft):
-        # Show the applied RBW while the operator reviews the next grid.
-        # Further wheel steps still start from the requested value.
-        self.review = fft
-        self.waiting = False
-        self.cancel()
-
     def refresh(self):
-        # B may require confirmation. Keep its active value next to the proposal.
-        fs = self.fs
-        fft = self.fft if self.channel == "B" else (self.proposal or self.fft)
+        fs, fft = self.fs, self.proposal or self.fft
         if fs is None or fft is None:
             self.value.setText("RBW —")
             self.setToolTip("Débit inconnu")
@@ -278,7 +268,7 @@ class RBWControl(W.QWidget):
                                       + duration(target[0].n/fs) if target else "\nLimite atteinte"))
 
     def adjacent(self, direction):
-        cfg = self.proposal or self.review or self.fft
+        cfg = self.proposal or self.fft
         choices = steps(self.fs, cfg)
         return next(((fft, requested) for fft, requested in (choices if direction > 0 else reversed(choices))
                      if (cfg.n-fft.n)*direction > 0), None)
@@ -288,10 +278,9 @@ class RBWControl(W.QWidget):
             self.propose(*target)
 
     def propose(self, fft, requested=None):
-        self.setFocus(C.Qt.OtherFocusReason)
-        if self.review is not None:
-            self.reviewCancelled.emit()
-        if fft == self.fft:
+        if self.editor is None:
+            self.setFocus(C.Qt.OtherFocusReason)
+        if fft is None or fft == self.fft:
             self.cancel()
             self.preview.emit("")
             return
@@ -310,8 +299,7 @@ class RBWControl(W.QWidget):
             self.fftRequested.emit(self.proposal)
 
     def event(self, event):
-        # A pending burst belongs to this control. Let the window handle
-        # Escape only once it owns a confirmation request.
+        # Escape cancels only a burst not yet sent to the DSP.
         if (event.type() == C.QEvent.ShortcutOverride and event.key() == C.Qt.Key_Escape
                 and self.timer.isActive()):
             event.accept()
@@ -351,7 +339,7 @@ class RBWControl(W.QWidget):
             return
         menu = W.QMenu(self)
         menu.setAttribute(C.Qt.WA_DeleteOnClose)
-        selected = self.proposal or self.review or self.fft
+        selected = self.proposal or self.fft
         for fft, request in steps(self.fs, selected):
             text = frequency(request, 6)
             if not math.isclose(request, self.fs/fft.n):
@@ -369,8 +357,8 @@ class RBWControl(W.QWidget):
         if self.editor is not None:
             self.editor.raise_()
             return
-        dlg = self.editor = FFTEditor(self, self.fs, self.proposal or self.review or self.fft)
+        dlg = self.editor = FFTEditor(self, self.fs, self.proposal or self.fft)
         dlg.setAttribute(C.Qt.WA_DeleteOnClose)
-        dlg.accepted.connect(lambda: self.propose(dlg.fft) if dlg.fft else None)
+        dlg.changed.connect(self.propose)
         dlg.finished.connect(lambda: setattr(self, "editor", None))
         dlg.show()

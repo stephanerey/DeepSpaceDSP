@@ -10,7 +10,8 @@ from time import time
 
 from PyQt5 import QtCore as C, QtNetwork as N, QtWidgets as W
 
-from .adapters import BridgeClient, soapy_capabilities, soapy_devices
+from .adapters import BridgeClient, soapy_capabilities
+from .discovery import inventory, live
 from .dialogs import box
 from .aim import prediction, tuning
 from .live import _clock_anchor, open_live, pointing_law, pointing_summary
@@ -97,6 +98,7 @@ class SourceDialog(W.QDialog):
         self.notice.setStyleSheet("color:#ffcc78")
         layout.addWidget(self.notice)
         buttons = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+        self.open_button = buttons.button(W.QDialogButtonBox.Ok)
         buttons.accepted.connect(self._validate)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -107,6 +109,10 @@ class SourceDialog(W.QDialog):
         self.timer.start(250)
         self.finished.connect(lambda: self.listener.abort())
         self.finished.connect(self.timer.stop)
+        self.inventory = inventory()
+        self.inventory.changed.connect(self._devices)
+        self.name.currentIndexChanged.connect(self._receiver_changed)
+        self._receiver_changed()
 
     def _bridge_tab(self, form, bridge):
         form.addRow(_label("SDBU v2 • Écoute passive ou abonnement de lecture. "
@@ -141,15 +147,22 @@ class SourceDialog(W.QDialog):
 
     def _soapy_tab(self, form, soapy):
         values = soapy.get("settings", {})
-        form.addRow(_label("SoapySDR via liaison Python compatible ou bibliothèque native. Libérez le SDR dans le Bridge "
-                           "avant la détection. La validation applique les réglages au démarrage."))
+        form.addRow(_label("Libérer le SDR dans le Bridge avant d’ouvrir le récepteur. "
+                           "Capacités interroge le canal sélectionné."))
         self.device = box([])
         self.device.setEditable(True)
+        self._manual = False
+        self.device.lineEdit().textEdited.connect(self._typed)
         self.device.setEditText(soapy.get("device", ""))
         self.device.lineEdit().setPlaceholderText("driver=…,serial=…")
-        self.channel = _integer(soapy.get("channel", 0), 0, 256)
+        self.channel = _integer(soapy.get("channel", 0), 0, max(256,soapy.get("channel", 0)))
         form.addRow("Sélecteur et canal", _row(self.device, self.channel))
-        form.addRow(_row(_button("Détecter", self._enumerate), _button("Capacités", self._probe)))
+        self.detect = _button("Actualiser", self._enumerate)
+        self.detect.setToolTip("Relancer la détection des récepteurs SoapySDR")
+        self.probe = _button("Capacités", self._probe)
+        self.device_status = _label("")
+        form.addRow(_row(self.detect, self.probe))
+        form.addRow(self.device_status)
         self.options = {}
         for label, key in [("Centre demandé (Hz)", "center"), ("Bande analogique (Hz)", "bandwidth"),
                            ("Antenne", "antenna"), ("Horloge", "clock"), ("Gain (dB)", "gain")]:
@@ -245,6 +258,7 @@ class SourceDialog(W.QDialog):
         if self.job:
             return
         self.job = True
+        self._devices()
         def context():
             return (self.name.currentText(),self.device.currentText(),self.channel.value(),
                     self.server.text(),self.api_port.value())
@@ -288,13 +302,33 @@ class SourceDialog(W.QDialog):
             if item.get("output_rate_sps"):
                 self.rate.setText(str(item["output_rate_sps"]))
 
+    def _typed(self):
+        self._manual = True
+
+    def _receiver_changed(self):
+        if self.name.currentText() == "SoapySDR" and not live(self.parent()):
+            self.inventory.request()
+        self._devices()
+
+    def _devices(self):
+        active = live(self.parent())
+        if not active and self.name.currentText() == "SoapySDR":
+            self.inventory.populate(self.device, keep_empty=self._manual)
+        self.device_status.setText("Arrêter la réception avant de sonder un autre récepteur."
+                                   if active else self.inventory.message())
+        enabled = not self.job and not self.inventory.running
+        self.detect.setEnabled(enabled and not active)
+        self.probe.setEnabled(enabled and not active)
+        self.open_button.setEnabled(enabled)
+        self.open_button.setToolTip(self.inventory.message() if self.inventory.running else "")
+
     def _enumerate(self):
-        def apply(devices):
-            self.device.clear()
-            self.device.addItems([",".join(f"{k}={v}" for k, v in d.items()) for d in devices])
-        self._async(soapy_devices, apply)
+        if not self.job and not live(self.parent()):
+            self.inventory.request(refresh=True)
 
     def _probe(self):
+        if self.inventory.running or live(self.parent()):
+            return
         selector = self.device.currentText()
         channel = self.channel.value()
         def display(info):
@@ -329,6 +363,7 @@ class SourceDialog(W.QDialog):
         try:
             callback, result, error = self.results.get_nowait()
             self.job = False
+            self._devices()
             if error:
                 self.notice.setText(error)
             else:

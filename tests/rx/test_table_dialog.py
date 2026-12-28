@@ -108,3 +108,54 @@ def test_explicit_utc_import_and_antrack(show,monkeypatch):
     monkeypatch.setattr(sources_ui,"pointing_law",lambda f,rf:TABLE)
     assert show(Law(),select("Facteur Antrack"),frame).law is TABLE
     assert show(TABLE,lambda *args:W.QDialog.Rejected,frame) is None
+
+
+def test_live_processing_preserves_grid_and_table(monkeypatch,show):
+    from PyQt5.QtTest import QTest
+    from deepspace.dsp import FFT
+    cfg=Config(law=TABLE,a=FFT(2400,pad=3,overlap=150))
+    updates=[]
+
+    def interact(dialog):
+        buttons=dialog.findChild(W.QDialogButtonBox)
+        assert buttons.standardButtons()==W.QDialogButtonBox.Close
+        assert not updates
+        size=dialog.findChild(W.QSpinBox,"fftSizeB")
+        size.setValue(1024)
+        size.setValue(2048)
+        QTest.qWait(250)
+        assert len(updates)==1
+        assert updates[-1].law is TABLE and updates[-1].a==cfg.a and updates[-1].b.n==2048
+        size.setValue(4096)
+        return W.QDialog.Rejected
+
+    monkeypatch.setattr(W.QDialog,"exec_",interact)
+    dialogs.processing(None,cfg,None,on_change=updates.append)
+    assert [v.b.n for v in updates]==[2048,4096]
+
+def test_live_processing_ignores_partial_input_and_recovers_cancelled_csv(monkeypatch,show):
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtCore import Qt
+    frame=SimpleNamespace(meta={"time":{"time_domain":"utc_qualified","utc":"2020-01-01T00:00:00Z"}})
+    updates=[]
+    monkeypatch.setattr(W.QFileDialog,"getOpenFileName",lambda *args:("",""))
+
+    def interact(dialog):
+        mode=dialog.findChild(W.QComboBox,"lawMode")
+        mode.setCurrentText("Table UTC")
+        assert mode.currentIndex()==0 and not updates
+        size=dialog.findChild(W.QSpinBox,"fftSizeA")
+        size.setValue(2048)
+        q=dialog.findChild(W.QLineEdit,"lawOffset")
+        q.selectAll()
+        QTest.keyClicks(q,"1")
+        QTest.qWait(240)
+        assert not updates
+        QTest.keyClicks(q,"234")
+        QTest.keyClick(q,Qt.Key_Return)
+        QTest.qWait(240)
+        assert len(updates)==1 and updates[0].a.n==2048 and updates[0].law.q==1234
+        return W.QDialog.Rejected
+
+    monkeypatch.setattr(W.QDialog,"exec_",interact)
+    dialogs.processing(None,Config(),frame,on_change=updates.append)

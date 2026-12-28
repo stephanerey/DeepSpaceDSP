@@ -93,22 +93,23 @@ def test_logical_windows_and_dock_recovery(desktop):
     w = desktop()
     for width, height in ((1390, 840), (1920, 1080), (1366, 768), (1093, 614), (911, 512)):
         verify_console(w, width, height)
-    # Replay remains visible when confirmation replaces the action row.
+    # Changing the grid preserves playback and graph geometry.
     w.playback.show()
     QTest.qWait(70)
     for control in (w.adjust, w.export_button):
         geometry(w, control)
     commands = geometry(w, w.inspect.parentWidget())
     plots = [geometry(w, s.canvas) for s in w.scope.values()]
-    w.preview("Modifier la grille B", lambda: None)
-    QTest.qWait(70)
+    w.scope["B"].rbw.finer.click()
+    QTest.qWait(230)
+    assert w.cfg.b.n == 2000
     assert w.size() == C.QSize(911, 512)
     replay=w.playback.findChild(W.QToolButton,"playSelection")
     assert not geometry(w,w.speed).intersects(geometry(w,replay))
-    assert not w.adjust.isVisible() and not w.export_button.isVisible()
-    assert geometry(w, w.confirm) == commands
+    assert w.adjust.isVisible() and w.export_button.isVisible()
+    assert geometry(w, w.inspect.parentWidget()) == commands
     assert [geometry(w, s.canvas) for s in w.scope.values()] == plots
-    for control in (w.pause, w.stop_btn, w.rec, w.apply_change):
+    for control in (w.pause, w.stop_btn, w.rec, w.adjust):
         geometry(w, control)
     for scope in w.scope.values():
         for control in (scope.rbw.value, scope.clock.icon, scope.canvas):
@@ -118,7 +119,10 @@ def test_logical_windows_and_dock_recovery(desktop):
             rect = plot.sceneBoundingRect()
             assert C.QRectF(scope.canvas.viewport().rect()).contains(rect)
     w.playback.hide()
-    w.cancel_change()
+    deadline = monotonic()+4
+    while w.scope["B"].last is None and monotonic()<deadline:
+        QTest.qWait(20)
+    assert w.scope["B"].last is not None
     w.showMinimized()
     W.QApplication.processEvents()
     w.showNormal()
@@ -237,7 +241,7 @@ def test_plot_click_tunes_only_virtual_receiver(desktop, channel, double, waterf
     assert (w.cfg.a,w.cfg.b,w.cfg.factor)==(cfg.a,cfg.b,cfg.factor)
 
 
-def test_click_a_honors_lock_band_and_protected_mode(desktop):
+def test_click_a_honors_lock_band_and_updates_specialized_mode(desktop):
     w = desktop()
     a = w.scope["A"]
     cfg, rev = w.cfg, w.pipe.revision
@@ -249,12 +253,11 @@ def test_click_a_honors_lock_band_and_protected_mode(desktop):
     assert "Hors bande" in w.notice.text()
     w.modes.mode.setCurrentIndex(1)
     click_plot(a, a.spectrum.vb, 4100, double=False)
-    assert w.change and w.cfg==cfg and w.pipe.revision==rev
-    proposal = w.change
+    assert w.cfg!=cfg and w.pipe.revision==rev+1
+    before=w.cfg.law.bias
     click_plot(a, a.spectrum.vb, 5200, double=False)
-    assert w.change is proposal and "validez ou annulez" in w.message.text()
-    w.cancel_change()
-    assert w.cfg==cfg and w.pipe.revision==rev
+    assert w.pipe.revision==rev+2 and w.cfg.law.bias>before
+    assert w.cfg.law.slope==cfg.law.slope
 
 
 def test_click_a_preserves_doppler_table_and_ignores_gaps(desktop):

@@ -49,6 +49,15 @@ QLabel#notice {background:#102236; color:#74e5b9; padding:5px 10px;}
 """ + console.SHEET + DIALOG_STYLE
 
 
+def _playback_frames(reader, product, start, stop, block):
+    """Les bornes d'archive sont dans A, les FFT travaillent au débit du produit lu."""
+    for frame in reader.frames(product,start,stop,block=block):
+        if product in ("F","B"):
+            stride=frame.meta["stride"]
+            frame=replace(frame,first=frame.first//stride,origin=frame.origin//stride)
+        yield frame
+
+
 class Observatory(Tuning,W.QMainWindow):
     batch=C.pyqtSignal(object)
 
@@ -77,6 +86,7 @@ class Observatory(Tuning,W.QMainWindow):
         self.open_generation=0
         self.closing=False
         self.reader=self.pick=self.pipe=self.saved_range=None
+        self.file_stream=None
         self.mode="Simulation"
         self.cfg=Config()
         self.process=psutil.Process()
@@ -99,8 +109,6 @@ class Observatory(Tuning,W.QMainWindow):
         self.scope["A"].bandChanged.connect(lambda low,high:self.guard(lambda:self.band(low,high)))
         self.scope["B"].restore({"seconds":0.})
         self.build()
-        self.scope["B"].rbw.reviewCancelled.connect(self.dismiss_preview)
-        self.scope["B"].fft_apply.clicked.connect(self.apply_change.click)
         if not (self.local/"display.json").exists():
             C.QTimer.singleShot(0,self.redock)
         from .displays import DockRecovery
@@ -162,7 +170,7 @@ class Observatory(Tuning,W.QMainWindow):
         self.action(reader,"Aller au temps…",self.jump)
         self.action(reader,"Rejouer les IQ sélectionnés",self.replay_pick)
         self.loop=self.action(reader,"Boucler sur la sélection",lambda _:None,True)
-        self.action(reader,"Appliquer la pente dessinée",self.fit_law)
+        self.action(reader,"Suivre la pente dessinée",self.fit_law)
         self.action(reader,"Exporter la sélection en WAV IQ…",self.wav)
         self.action(reader,"Exporter la sélection en SigMF…",self.sigmf)
         results=menu.addMenu("Résultats")
@@ -314,12 +322,13 @@ class Observatory(Tuning,W.QMainWindow):
         self.open_generation+=1
         self.debounce.stop()
         self.gesture=self.waiting=None
-        self.dismiss_preview()
         self.radio=link
         self.ranges=[]
         self.show_fi=False
         self.station=station if station is not None else legacy(asdict(self.rf))
         self.mode,self.reader,self.cfg=mode,reader,cfg
+        if mode!="Fichier":
+            self.file_stream=None
         self.inspector.set_source(self.source_settings,mode=="SoapySDR" and live)
         self.chain.load(self.station)
         self.panels["A"].source.setCurrentText(mode.split()[0])
@@ -339,6 +348,9 @@ class Observatory(Tuning,W.QMainWindow):
         self.adjust.setChecked(False)
         for view in self.scope.values():
             view.freeze(False)
+            view.rbw.cancel()
+            if view.rbw.editor:
+                view.rbw.editor.close()
             view.reset()
             view.set_live(live)
         self.scope["A"].restore({"rf_axis":bool(self.rf.chain)})
@@ -467,6 +479,7 @@ class Observatory(Tuning,W.QMainWindow):
                 raise ValueError("Capture en cours")
             f,blocks=pair
             self.rf=RF(f.center)
+            self.file_stream=stream
             self.start("Fichier",lambda _:chain((f,),blocks),Config(Law(),max(1,round(f.fs/2000))),realtime=False)
             self.notice.setText(path.name+" · IQ en lecture seule")
         self.open_generation+=1
@@ -536,20 +549,20 @@ class Observatory(Tuning,W.QMainWindow):
         self.rf=station_rf(first.center,profile)
         if reference:
             self.rf,profile=reference
-        if cfg is None:
+        if product in ("F","B"):
+            cfg=replace(cfg or Config(),law=Law(),factor=1)
+        elif cfg is None:
             if "processing" in r.context:
                 cfg=Config.load(r.context["processing"])
             else:
                 q=(r.analyses() or [{}])[0].get('nco',{}).get('q_hz',0.)
                 cfg=Config(Law(q),max(1,round(first.fs/2000)))
-        if product in ("F","B"):
-            cfg=Config(Law(),1)
         def blocks(pipe):
-            for f in r.frames(product,start,stop,block=max(1,min(65536,round(first.fs/5)))):
-                if product in ("F","B"):
-                    stride=f.meta['stride']
-                    f=replace(f,first=f.first//stride,origin=f.origin//stride)
-                elif f.meta.get("segment_rf") and not reference:
+            if reference:
+                pipe.conversion_revision=1
+            size=max(1,min(65536,round(first.fs/5)))
+            for f in _playback_frames(r,product,start,stop,size):
+                if product=="A" and f.meta.get("segment_rf") and not reference:
                     f=replace(f,meta=dict(f.meta,replay_chain=f.meta["segment_rf"],
                                           replay_station=f.meta.get("station_profile",profile)))
                 yield f
@@ -620,6 +633,22 @@ class Observatory(Tuning,W.QMainWindow):
                 "target":self.reader.context.get("target") if self.reader else d.get('target',{"name":self.mode}),
                 "source":d,"station":self.station,"methods":self.modes.profile(),"stage_b":"corrected","processing":asdict(self.cfg)}
 
+    def reprocess(self,cfg):
+        """Recalcul complet après la dernière trame, avec la nouvelle grille ou référence RF."""
+        p=self.pipe
+        old=list(p.previous.copy())
+        if p.product:
+            old.append(p.product)
+        if self.reader:
+            ref=(self.rf,self.station) if p.conversion_revision else None
+            self.replay(self.reader,*self.saved_range[1:3],cfg=cfg,product=self.saved_range[-1],reference=ref)
+        else:
+            stream=self.file_stream
+            def blocks(pipe):
+                yield from stream()
+            self.start("Fichier",blocks,cfg,realtime=False,station=self.station)
+        self.pipe.previous.extend(old[-6:])
+
     def configure(self,cfg):
         p=self.pipe
         if self.cfg==cfg:
@@ -628,13 +657,8 @@ class Observatory(Tuning,W.QMainWindow):
         a_changed=self.cfg.a!=cfg.a
         b_changed=replace(self.cfg,a=cfg.a)!=cfg
         fft_only=replace(self.cfg,a=cfg.a,b=cfg.b)==cfg
-        if b_changed and self.reader and p.done.is_set():
-            old=list(p.previous.copy())
-            if p.product:
-                old.append(p.product)
-            ref=(self.rf,self.station) if p.conversion_revision else None
-            self.replay(self.reader,*self.saved_range[1:3],cfg=cfg,product=self.saved_range[-1],reference=ref)
-            self.pipe.previous.extend(old[-6:])
+        if b_changed and (self.reader or self.file_stream) and p.done.is_set():
+            self.reprocess(cfg)
             return
         p.configure(cfg)
         self.cfg=cfg
@@ -659,11 +683,14 @@ class Observatory(Tuning,W.QMainWindow):
         from collections import deque
         p,cfg,r=self.pipe,self.cfg,self.reader
         bounds=self.saved_range if r else None
+        stream=self.file_stream
         def compute():
             grid=Windows(cfg.a)
             rows=deque(maxlen=max(1,min(768,(32<<20)//(cfg.a.n*cfg.a.pad*16))))
             if r:
-                blocks=r.frames(bounds[-1],*bounds[1:3],block=65536)
+                blocks=_playback_frames(r,bounds[-1],*bounds[1:3],block=65536)
+            elif stream:
+                blocks=stream()
             else:
                 with p.lock:
                     blocks=list(p.history)
@@ -674,15 +701,15 @@ class Observatory(Tuning,W.QMainWindow):
                 rows.extend(("A",row,cfg) for row in grid.feed(f))
                 last=f
             return rows
-        self.background(compute,self.draw)
+        self.background(compute,lambda rows:self.draw(rows) if self.pipe is p else None)
 
     def settings(self):
-        cfg=dialogs.processing(self,self.cfg,self.pipe.last,self.rf)
-        if cfg and cfg!=self.cfg:
-            if replace(self.cfg,a=cfg.a)==cfg:
+        def update(cfg):
+            if replace(self.cfg,a=cfg.a,b=cfg.b)==cfg:
                 self.configure(cfg)
             else:
-                self.digital(cfg,force=True)
+                self.digital(cfg)
+        dialogs.processing(self,self.cfg,self.pipe.last,self.rf,on_change=update)
 
     def band(self,low,high):
         f=self.pipe.last
@@ -695,7 +722,8 @@ class Observatory(Tuning,W.QMainWindow):
         if not 1<=factor<=10000:
             raise ValueError("Décimation hors limites")
         law=displaced(self.cfg.law,(low+high)/2-q)
-        self.digital(replace(self.cfg,law=law,factor=factor),force=True)
+        self.digital(replace(self.cfg,law=law,factor=factor))
+        self.band_dirty=True
 
     def show_mean(self):
         p=self.pipe
@@ -893,6 +921,9 @@ class Observatory(Tuning,W.QMainWindow):
     def closeEvent(self,event):
         self.restart=None
         self.debounce.stop()
+        self.chain.debounce.stop()
+        for view in self.scope.values():
+            view.rbw.cancel()
         self.timer.stop()
         self.pipe.stop.set()
         if not self.closing:
@@ -915,10 +946,6 @@ class Observatory(Tuning,W.QMainWindow):
 
     def tune_signal(self,key,x,line):
         """Centrer B sur le signal à son époque, sans toucher à la FI ni à la grille."""
-        if self.change:
-            # La confirmation occupe la place de la barre d'état habituelle.
-            self.message.setText("Avant de régler B, validez ou annulez · "+self.message.toolTip())
-            return
         if self.panels["B"].lock.isChecked():
             raise ValueError("Cadran B verrouillé")
         if self.mode in ("Relecture F","Relecture B") or self.pipe.last is None:
@@ -1001,7 +1028,7 @@ class Observatory(Tuning,W.QMainWindow):
         if not self.pick:
             raise ValueError("Dessinez une trajectoire")
         slope=self.pick["slope"]
-        self.digital(replace(self.cfg,law=Law(self.pick["a_hz"]-slope*(self.pick["t0"]+self.pick["t1"])/2,slope)),force=True)
+        self.digital(replace(self.cfg,law=Law(self.pick["a_hz"]-slope*(self.pick["t0"]+self.pick["t1"])/2,slope)))
 
     def replay_pick(self):
         if not self.pick:

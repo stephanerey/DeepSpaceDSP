@@ -43,15 +43,15 @@ def test_live_rbw_changes_spectrum_and_waterfall(tmp_path, monkeypatch, n):
         pipe = window.pipe
         wait(lambda: pipe.product and a.last and b.last)
         previous, history = pipe.product, a.history
-        assert not window.protected() and b.displayed_product == "last"
+        assert b.displayed_product == "last"
         assert len(b.curve.xData) == b.image.image.shape[1] == 1000
         assert b.curve.xData[1]-b.curve.xData[0] == 2
         if n == 2000:
             QTest.mouseClick(b.rbw.finer, C.Qt.LeftButton)
         else:
             b.rbw.propose(FFT(n), .05)
-        wait(lambda: window.change or pipe.cfg.b.n == n)
-        assert not window.change and not window.confirm.isVisible()
+        wait(lambda: pipe.cfg.b.n == n)
+        assert not window.findChild(W.QAbstractButton, "applyChange")
         assert a.history is history and pipe.cfg.a == previous.row.acquisition.cfg.a
         resume.set()
         wait(lambda: b.last and len(b.last.hz) == n)

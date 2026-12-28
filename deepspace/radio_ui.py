@@ -1,17 +1,19 @@
 """Inspecteur de réception non modal et raccourcis du cadran A.
 
 Toute modification du flux est une intention remise au contrôleur central.
-La découverte hors flux reste explicite et ne s'exécute jamais dans Qt.
+L’inventaire est partagé. Seul un sondage explicite ouvre le récepteur hors flux.
 """
 from collections import deque
 from copy import deepcopy
 from decimal import Decimal
+from functools import partial
 import json
 from queue import Empty, Queue
 from threading import Thread
 
 from PyQt5 import QtCore as C, QtWidgets as W
 from . import adapters
+from .discovery import inventory, live
 from .radio import items, merged, put, validate
 
 
@@ -57,6 +59,8 @@ def _button(name,text,action):
 
 class Number(W.QLineEdit):
     """Saisie sans écrêtage. Les flèches suivent le pas de la plage courante."""
+    stepped = C.pyqtSignal()
+
     def __init__(self,key,field,value):
         super().__init__("" if value is None else _plain(value))
         self.key, self.field = key, field
@@ -72,8 +76,8 @@ class Number(W.QLineEdit):
                 step = next((s for lo,hi,s in self.field["ranges"] if lo<=current<=hi),0) or 1
                 value = current + (step if event.key()==C.Qt.Key_Up else -step)
                 self.setText(_plain(validate(self.key,value,self.field)))
-                self.textEdited.emit(self.text())
-            except ValueError as exc:
+                self.stepped.emit()
+            except (ValueError,TypeError,OverflowError) as exc:
                 W.QToolTip.showText(self.mapToGlobal(self.rect().bottomLeft()),str(exc),self)
             return
         super().keyPressEvent(event)
@@ -93,10 +97,11 @@ def _editor(key,field,value,on_edit):
             box.insertItem(0,_fmt(key,value),value)
             exact = 0
         box.setCurrentIndex(exact)
-        box.activated.connect(on_edit)
+        box.activated.connect(lambda: on_edit(box))
         if key in ("fs","bandwidth") and field["ranges"]:
             box.setEditable(True)
-            box.lineEdit().textEdited.connect(on_edit)
+            box.setInsertPolicy(W.QComboBox.NoInsert)
+            box.setCompleter(None)
             def read():
                 text = box.currentText()
                 if text == box.itemText(box.currentIndex()):
@@ -117,17 +122,20 @@ def _editor(key,field,value,on_edit):
                          C.Qt.PartiallyChecked:"Non relu"}[state])
         explain(box.checkState())
         box.stateChanged.connect(explain)
-        box.clicked.connect(on_edit)
+        box.clicked.connect(lambda: on_edit(box))
         read = box.isChecked
     elif field["type"] in ("int","float"):
         box = Number(key,field,value)
-        box.textEdited.connect(on_edit)
+        box.stepped.connect(lambda: on_edit(box))
         read = box.read
     else:
         box = W.QLineEdit(value or "")
         box.setMaxLength(4096)
-        box.textEdited.connect(on_edit)
         read = box.text
+    line = box.lineEdit() if isinstance(box,W.QComboBox) else box
+    if isinstance(line,W.QLineEdit):
+        line.textEdited.connect(lambda: on_edit(box,"typing"))
+        line.editingFinished.connect(lambda: on_edit(box,"finished"))
     box.setObjectName("radio."+key)
     box.setMinimumWidth(84)
     box.setSizePolicy(W.QSizePolicy.Ignored,W.QSizePolicy.Fixed)
@@ -177,7 +185,7 @@ class QuickControls(W.QWidget):
             return
         token = self.owner.generation,self.owner.revision
         def request(value):
-            if token==(self.owner.generation,self.owner.revision):
+            if token==(self.owner.generation,self.owner.revision) and value!=self.owner.values.get(key):
                 self.owner.send({key:value})
         for value in ([False,True] if key=="agc" else field["options"]):
             action = menu.addAction(_fmt(key,value))
@@ -191,15 +199,16 @@ class QuickControls(W.QWidget):
             def apply():
                 try:
                     value = edit.read()
-                except ValueError as error:
+                except (ValueError,TypeError,OverflowError) as error:
                     W.QToolTip.showText(edit.mapToGlobal(edit.rect().bottomLeft()),str(error),edit)
                     return
                 menu.close()
                 request(value)
             row.addWidget(edit)
             row.addWidget(W.QLabel(field["units"]))
-            row.addWidget(_button("quickApply."+key,"Valider",apply))
+            edit.setToolTip("Entrée ou flèches ↑ ↓ pour transmettre")
             edit.returnPressed.connect(apply)
+            edit.stepped.connect(apply)
             action.setDefaultWidget(widget)
             menu.addAction(action)
 
@@ -239,6 +248,8 @@ class RadioInspector(W.QWidget):
         self.setStyleSheet("QWidget#radioInspector {background:#091a28;} "
                            "QStackedWidget {background:#102236;}")
         self.quick = None
+        self.owner = parent
+        self.inventory = inventory()
         self.retired = deque(maxlen=32)
         self.session = None
         self.generation = 0
@@ -258,7 +269,8 @@ class RadioInspector(W.QWidget):
         self.channel.setObjectName("radio.channel")
         self.channel.setPrefix("RX ")
         self.channel.setRange(0,255)
-        self.detect = _button("radio.detect","Détecter",self._detect)
+        self.detect = _button("radio.detect","Actualiser",self._detect)
+        self.detect.setToolTip("Relancer la détection des récepteurs SoapySDR")
         self.probe = _button("radio.probe","Capacités",self._probe)
         line.addWidget(self.device,2)
         for widget in (self.channel,self.detect,self.probe):
@@ -289,16 +301,18 @@ class RadioInspector(W.QWidget):
         bottom = W.QHBoxLayout()
         self.refresh = _button("radio.refresh","Relire les valeurs",lambda:self.send({}))
         self.undo = _button("radio.cancel","Annuler",lambda:self.cancel())
-        self.apply = _button("radio.apply","Appliquer",self._apply)
-        self.restart = _button("radio.restart","Appliquer et redémarrer",self._start)
+        self.start = _button("radio.start","Démarrer SoapySDR",self._start)
+        self.restart = _button("radio.restart","Redémarrer SoapySDR",self._start)
         bottom.addWidget(self.refresh)
         bottom.addStretch()
-        for widget in (self.undo,self.apply,self.restart):
+        for widget in (self.undo,self.start,self.restart):
             bottom.addWidget(widget)
         outer.addLayout(bottom)
         self.set_source({},False)
         self.tabs.currentChanged.connect(self._buttons)
         self.device.currentTextChanged.connect(self._changed)
+        self.device.lineEdit().textEdited.connect(self._typed)
+        self.inventory.changed.connect(self._devices)
         self.channel.valueChanged.connect(self._changed)
         self.channel.editingFinished.connect(self._channel_ready)
 
@@ -315,6 +329,33 @@ class RadioInspector(W.QWidget):
 
     def show_radio(self):
         self.tabs.setCurrentIndex(0)
+        self._discover()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.tabs.currentIndex() == 0:
+            self._discover()
+
+    def _typed(self):
+        self._manual = True
+
+    def _discover(self):
+        if not self.active and not self.probing:
+            if not live(self.owner):
+                self.inventory.request()
+            self._devices()
+
+    def _devices(self):
+        if self.active or self.probing:
+            return
+        self.inventory.populate(self.device, keep_empty=self._manual or self._probed_device is not None)
+        if live(self.owner):
+            self.status.setText("Arrêter la réception avant de sonder un autre récepteur.")
+        elif not self.fields or self.inventory.running or self.inventory.error or not self.inventory.devices:
+            self.status.setText(self.inventory.message())
+        else:
+            self.status.setText("Capacités du canal lues · prêt à démarrer.")
+        self._buttons()
 
     def gain_locked(self):
         return "agc" in self.fields and self.values.get("agc") is not False
@@ -330,6 +371,7 @@ class RadioInspector(W.QWidget):
         self.restart_patch = None
         self.confirmed = {}
         self._probed_device = None
+        self._manual = False
         soapy = self.settings.get("soapy") or {}
         with C.QSignalBlocker(self.device), C.QSignalBlocker(self.channel):
             self.device.clear()
@@ -338,8 +380,10 @@ class RadioInspector(W.QWidget):
             self.channel.setValue(soapy.get("channel",0))
         self.fields, self.values = {},{}
         self.raw.clear()
+        if not self.active:
+            self.inventory.populate(self.device)
         self.status.setText("Ouverture · relecture en attente…" if self.active else
-                            "Détection sur demande. Libérer le récepteur dans SDRBridge avant ouverture.")
+                            self.inventory.message())
         self._render()
 
     def _changed(self):
@@ -375,9 +419,12 @@ class RadioInspector(W.QWidget):
         self.timer.start()
 
     def _detect(self):
-        self._job(adapters.soapy_devices)
+        if not self.active and not self.probing and not live(self.owner):
+            self.inventory.request(refresh=True)
 
     def _probe(self):
+        if self.inventory.running or live(self.owner):
+            return
         device, channel = self.device.currentText(), self.channel.value()
         self._job(lambda:adapters.soapy_capabilities(device,channel))
 
@@ -393,11 +440,6 @@ class RadioInspector(W.QWidget):
             return
         if error:
             self.status.setText(error)
-        elif isinstance(result,list):
-            self.device.clear()
-            for item in result:
-                self.device.addItem(",".join(f"{k}={v}" for k,v in item.items()))
-            self.status.setText(f"{len(result)} périphérique(s) · choisir le canal puis Capacités.")
         else:
             self._probed_device = self.device.currentText()
             self._state(result,result["effective"],result)
@@ -425,7 +467,14 @@ class RadioInspector(W.QWidget):
                 if key not in ack.get("rejected",{}) and "commande" not in ack.get("rejected",{}):
                     put(accepted,key,value)
             self.confirmed = merged(self.confirmed,accepted)
+        key, fallback = self._resume_field
         self._state(ack["capabilities"],ack["effective"],ack)
+        # Le verrou pendant la commande déplace le focus. Garder les flèches
+        # sur le même réglage, sauf si l’opérateur a entre-temps changé de cible.
+        editor = self.controls.get(key)
+        if (editor is not None and editor.parentWidget().isVisible() and editor.isEnabled()
+                and fallback is not None and fallback is W.QApplication.focusWidget()):
+            editor.setFocus()
         message = ack.get("error") or ("Valeurs effectives relues" if revision else "Récepteur ouvert · valeurs relues")
         if ack.get("rounded"):
             req = dict(items(ack["requested"]))
@@ -438,7 +487,9 @@ class RadioInspector(W.QWidget):
 
 
     def _render(self):
+        self._resume_field = None,None
         self.controls, self.readers, self.edited = {},{},set()
+        proposed = dict(items(self.restart_patch or {}))
         layouts = []
         for page in self.pages:
             content = W.QWidget()
@@ -454,6 +505,10 @@ class RadioInspector(W.QWidget):
                 head = _label(label)
                 head.setStyleSheet("color:#9dbdd3; font-size:11px; padding:4px 0")
                 grid.addWidget(head,0,column)
+            # Un refus synchrone peut survenir dans le signal de l'éditeur.
+            previous = page.takeWidget()
+            if previous is not None:
+                previous.deleteLater()
             page.setWidget(content)
             layouts.append(grid)
         for key,field in self.fields.items():
@@ -461,7 +516,7 @@ class RadioInspector(W.QWidget):
             is_option = group in ("options","channel_options")
             grid = layouts[2 if is_option else 1 if group=="gains" else 0]
             current = self.values.get(key)
-            editor, read = _editor(key,field,current,lambda *_,k=key:self._edit(k))
+            editor, read = _editor(key,field,proposed.get(key,current),partial(self._edit,key))
             self.controls[key] = editor
             self.readers[key] = read
             row = grid.rowCount()
@@ -491,26 +546,49 @@ class RadioInspector(W.QWidget):
                 grid.addWidget(_label(text),1,0,1,3)
         self._buttons()
 
-    def _edit(self,key):
-        self.edited.add(key)
-        self.restart_patch = None
-        self.status.setText("Modification préparée · vérifier puis appliquer.")
-        self._buttons()
+    def _edit(self,key,editor,phase="choice"):
+        # La perte de focus peut émettre editingFinished pendant un acquittement
+        # ou le remplacement de toute la page. Seul un geste courant compte.
+        if (self.controls.get(key) is not editor or not editor.isEnabled()
+                or self.busy or self.probing or phase=="finished" and key not in self.edited):
+            return
+        if not self.active or phase=="typing":
+            self.edited.add(key)
+            self.status.setText("Saisie · Entrée ou changement de champ pour transmettre"
+                                if self.active else "Réglages prévus au démarrage")
+            self._buttons()
+            return
+        self.edited.discard(key)
+        try:
+            patch = self._patch([key])
+        except (ValueError,TypeError,OverflowError) as error:
+            self.cancel(f"{self.fields[key]['name']} · saisie invalide · {error}")
+            return
+        if patch:
+            focused = editor.hasFocus()
+            self.send(patch)
+            if focused and self.busy:
+                self._resume_field = key,W.QApplication.focusWidget()
+        elif self.restart_patch:
+            self.cancel()
+        else:
+            self.status.setText("Valeur inchangée")
 
     def _buttons(self):
         enabled = not self.busy and not self.probing
         radio = self.tabs.currentWidget()!=self.chain
         self.status.setVisible(radio)
+        unavailable = self.inventory.running or live(self.owner)
         for widget in (self.detect,self.probe,self.device,self.channel):
             widget.setVisible(radio)
-            widget.setEnabled(enabled and not self.active)
+            busy = widget in (self.detect,self.probe) and unavailable
+            widget.setEnabled(enabled and not self.active and not busy)
         self.refresh.setVisible(radio and self.active)
         self.refresh.setEnabled(enabled)
-        self.undo.setVisible(radio)
+        self.undo.setVisible(radio and (not self.active or self.restart_patch is not None))
         self.undo.setEnabled(enabled and (bool(self.edited) or self.restart_patch is not None))
-        self.apply.setVisible(radio and self.restart_patch is None)
-        self.apply.setText("Appliquer" if self.active else "Démarrer SoapySDR")
-        self.apply.setEnabled(enabled and bool(self.edited if self.active else self.fields))
+        self.start.setVisible(radio and not self.active)
+        self.start.setEnabled(enabled and bool(self.fields) and not unavailable)
         self.restart.setVisible(radio and self.restart_patch is not None)
         self.restart.setEnabled(enabled)
         automatic = self.gain_locked()
@@ -523,9 +601,9 @@ class RadioInspector(W.QWidget):
         if self.quick is not None:
             self.quick.render()
 
-    def _patch(self):
+    def _patch(self,keys):
         patch = {}
-        for key in self.edited:
+        for key in keys:
             if not self.controls[key].isEnabled():
                 continue
             value = validate(key,self.readers[key](),self.fields[key])
@@ -533,24 +611,14 @@ class RadioInspector(W.QWidget):
                 put(patch,key,value)
         return patch
 
-    def _apply(self):
+    def _start(self):
+        if self.busy or self.probing or (not self.active and (self.inventory.running or live(self.owner))):
+            return
         try:
-            patch = self._patch()
-        except (ValueError,TypeError) as error:
+            patch = self.restart_patch if self.active else self._patch(self.edited)
+        except (ValueError,TypeError,OverflowError) as error:
             self.status.setText(str(error))
             return
-        if self.active:
-            if patch:
-                self.send(patch)
-            else:
-                self.cancel("Aucune modification")
-        else:
-            self._start(patch=patch)
-
-    def _start(self,checked=False,*,patch=None):
-        if self.busy or self.probing:
-            return
-        patch = self.restart_patch if patch is None else patch
         if patch is None:
             return
         # Un sondage n'est pas une consigne. Reprendre uniquement ce que

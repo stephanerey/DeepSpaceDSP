@@ -1,4 +1,4 @@
-"""Confirmation on the action row. Real Qt console, isolated simulator, no profiles."""
+"""Stable action row during live adjustments. Real Qt console, isolated simulator, no profiles."""
 import os
 from pathlib import Path
 from time import monotonic
@@ -63,13 +63,12 @@ def rect(w, obj):
 
 
 @pytest.mark.parametrize("size", [(1390, 840), (911, 512)])
-def test_one_row_for_actions_and_confirmation(console, size):
+def test_action_row_stays_visible_during_rbw_changes(console, size):
     w = console
     w.resize(*size)
     commands = w.findChild(W.QFrame, "commands")
-    cancel = w.confirm.findChild(W.QToolButton, "cancelChange")
+    assert w.findChild(W.QAbstractButton, "applyChange") is None
     state = w.findChild(W.QFrame, "state")
-    applied = []
     for replay in (False, True):
         w.playback.setVisible(replay)
         QTest.qWait(70)
@@ -84,7 +83,7 @@ def test_one_row_for_actions_and_confirmation(console, size):
         if replay:
             assert area.top()-rect(w, w.playback).bottom()-1 == 2
         else:
-            assert area.top() == rect(w, commands.parentWidget().parentWidget()).top()+1
+            assert area.top() == rect(w, commands.parentWidget()).top()+1
         monitor = Moves(widgets)
 
         def snapshot():
@@ -94,44 +93,27 @@ def test_one_row_for_actions_and_confirmation(console, size):
 
         initial = snapshot()
 
-        def verify(pending):
+        def verify():
             w.status()
             QTest.qWait(20)
             assert w.playback.isVisible() == replay
-            assert rect(w, w.confirm if pending else commands) == area
-            assert w.confirm.isVisible() == pending and commands.isVisible() != pending
+            assert rect(w, commands) == area
             for button in (w.inspect, w.adjust, w.annotation, w.export_button, w.notice):
-                assert button.isVisible() != pending
-            for item in (w.message, cancel, w.apply_change):
-                assert item.isVisible() == pending
-                if pending:
-                    assert area.contains(rect(w, item))
-            if pending:
-                assert rect(w, w.message).right() < rect(w, cancel).left()
-                assert rect(w, cancel).right() < rect(w, w.apply_change).left()
+                assert area.contains(rect(w, button))
             assert snapshot() == initial
             assert not monitor.events
 
-        verify(False)
-        action = lambda: applied.append(replay)
-        w.preview("Modifier la grille B", action)
-        verify(True)
-        w.preview("Conserver l’écart IQ et déplacer les deux fréquences. "*5, action, "Déplacer A et B")
-        verify(True)
-        assert w.message.toolTip() == w.message.text()
-        QTest.mouseClick(cancel, C.Qt.LeftButton)
-        verify(False)
-        assert replay not in applied and "annulée" in w.notice.text()
-        w.preview("Nouvelle grille B", action)
-        verify(True)
-        assert w.apply_change.text() == "Appliquer"
-        QTest.mouseClick(w.apply_change, C.Qt.LeftButton)
-        verify(False)
-        assert applied.count(replay) == 1
-        w.preview("Autre réglage", action)
-        verify(True)
-        QTest.keyClick(w.apply_change, C.Qt.Key_Escape)
-        verify(False)
-        assert applied.count(replay) == 1
+        verify()
+        control = w.scope["B"].rbw
+        old = w.cfg
+        QTest.mouseClick(control.finer, C.Qt.LeftButton)
+        verify()
+        QTest.qWait(190)
+        assert w.cfg.b.n == 2*old.b.n
+        verify()
+        QTest.mouseClick(control.wider, C.Qt.LeftButton)
+        QTest.qWait(190)
+        assert w.cfg == old
+        verify()
         for widget in widgets:
             widget.removeEventFilter(monitor)

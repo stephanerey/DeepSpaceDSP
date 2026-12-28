@@ -400,19 +400,11 @@ class Scope(W.QWidget):
         self.rbw.fftRequested.connect(self.fftRequested)
         self.rbw.preview.connect(self._preview)
         self.fft_label = label("resolution")
-        self.fft_apply = W.QPushButton(objectName="applyFft"+channel)
-        self.fft_apply.setFixedHeight(25)
-        self.fft_apply.setSizePolicy(W.QSizePolicy.Ignored, W.QSizePolicy.Fixed)
-        self.fft_apply.setStyleSheet("QPushButton {background:#483119; color:#ffda93; border:1px solid #bd8a42;"
-                                    "border-radius:4px; padding:0; font-size:12px; font-weight:600;}"
-                                    "QPushButton:hover, QPushButton:focus {border-color:#ffda93;}")
-        self.fft_apply.hide()
         self.fft_button = tool("fft", "FFT…", "Fenêtre, recouvrement, points et durée", 48, self.rbw.edit)
         self.fft_button.setStyleSheet("QToolButton {color:"+color+"; border:none; padding:1px;"
                                       "background:transparent;} QToolButton:focus {border:1px solid "+color+";}")
         row.addWidget(self.rbw)
         row.addWidget(self.fft_label, 1)
-        row.addWidget(self.fft_apply, 1)
         row.addWidget(self.fft_button)
 
         self.canvas = pg.GraphicsLayoutWidget()
@@ -463,7 +455,7 @@ class Scope(W.QWidget):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         if hasattr(self, "waterfall"):
-            # Replay and protected-change bars can coexist on a 512 px
+            # Replay and the action bar can coexist on a 512 px
             # desktop. Collapse the redundant footer before clipping a plot.
             cramped = self.height() < 225
             if cramped != self._cramped:
@@ -648,13 +640,6 @@ class Scope(W.QWidget):
         else:
             self._resolution()
 
-    def review_fft(self, fft, message=""):
-        self.rbw.set_review(fft)
-        self.fft_label.setVisible(fft is None)
-        self.fft_apply.setVisible(fft is not None)
-        self.fft_apply.setToolTip(message)
-        self._resolution()
-
     def set_fft(self, fs, fft):
         """Readback only. No configuration request is sent by this method."""
         if fs is not None:
@@ -689,12 +674,6 @@ class Scope(W.QWidget):
             self.fft_button.setEnabled(False)
             return
         self.fft_button.setEnabled(not self.frozen)
-        if self.rbw.review is not None:
-            target = resolution(fs, self.rbw.review)
-            text = "Appliquer " + frequency(target.hz)
-            full = text + "  ·  FFT " + duration(target.seconds)
-            self.fft_apply.setText(full if self.fft_apply.fontMetrics().horizontalAdvance(full) < self.width()-280 else text)
-            return
         r = resolution(fs, fft)
         detail = f"ENBW  {frequency(r.enbw)}    ·    FFT  {duration(r.seconds)}    ·    {WINDOWS[fft.window]}"
         if self._remaining and self._remaining > 0 and not self.frozen:
@@ -932,8 +911,6 @@ class Scope(W.QWidget):
                 self._editor.reject()
             if self.rbw.editor:
                 self.rbw.editor.reject()
-            if self.rbw.review is not None:
-                self.rbw.reviewCancelled.emit()
             self.rbw.cancel()
             self.rbw.setDisabled(True)
             self._resolution()
