@@ -36,18 +36,29 @@ def metric(x, unit="Hz", digits=3, sign=False):
             return f"{fmt(dec(x)/multiple, digits, sign)} {prefix}{unit}"
 
 
-def validate_range(hz, ranges, previous=None):
+def validate_range(hz, ranges, *, snap=False):
+    """Valider la destination, y compris si le geste saute une plage non couverte."""
     if not ranges:
         raise ValueError("Plage d’accord inconnue")
+    nearest=None
     for low, high, step in ranges:
         lo, hi, increment = map(dec,(low,high,step or 0))
-        if lo <= hz <= hi:
-            if previous is not None and not lo <= previous <= hi:
-                raise ValueError("Plage séparée. Saisissez explicitement la nouvelle fréquence.")
-            if increment and (hz-lo) % increment:
-                raise ValueError("Pas attendu à partir de "+metric(lo)+" · "+fmt(increment,6)+" Hz")
-            return
-    raise ValueError("Fréquence hors des plages admises")
+        if not lo <= hz <= hi:
+            continue
+        if not increment or not (hz-lo) % increment:
+            return hz
+        # La FI relue peut être fractionnaire même si les consignes sont entières.
+        # Réaligner uniquement les crans, jamais une saisie hors plage.
+        count=((hz-lo)/increment).to_integral_value(rounding=ROUND_HALF_UP)
+        candidate=lo+min(count,(hi-lo)//increment)*increment
+        if nearest is None or abs(hz-candidate)<abs(hz-nearest[0]):
+            nearest=candidate,lo,increment
+    if nearest is None:
+        raise ValueError("Fréquence hors des plages admises")
+    if snap:
+        return nearest[0]
+    _,lo,increment=nearest
+    raise ValueError("Pas attendu à partir de "+metric(lo)+" · "+fmt(increment,6)+" Hz")
 
 
 class Dial(W.QWidget):
@@ -219,17 +230,17 @@ class Dial(W.QWidget):
             return
         self.by_step = True
         try:
-            self.propose(self.value+dec(delta),self.value)
+            self.propose(self.value+dec(delta))
         finally:
             self.by_step = False
 
-    def propose(self,hz,previous=None):
+    def propose(self,hz):
         try:
             if self.readonly:
                 raise ValueError(self.readonly)
             if self.range_message and not any(lo<=hz<=hi for lo,hi,_ in self.ranges):
                 raise ValueError(self.range_message)
-            validate_range(hz,self.ranges,previous)
+            validate_range(hz,self.ranges)
             if abs(hz)>=10**12:
                 raise ValueError("Douze chiffres maximum")
         except (ValueError,InvalidOperation) as exc:

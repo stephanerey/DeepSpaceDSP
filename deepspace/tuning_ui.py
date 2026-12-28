@@ -3,7 +3,7 @@ from dataclasses import replace,asdict
 from math import prod
 from PyQt5 import QtCore as C, QtWidgets as W
 from . import aim
-from .station import sky, physical, intermediate, station_rf, displaced, retuned_law, uncertainty
+from .station import sky, physical, intermediate, station_rf, displaced, rebase, uncertainty
 from .dial import fmt,metric,dec,validate_range
 from .model import RF
 from .tracking import CONTINUOUS
@@ -220,8 +220,6 @@ class Tuning:
                 b.dial.ranges=[(lo,hi,0)]
                 b.dial.range_message=("B hors bande · écart IQ maximal ±"+metric(limit)+
                                       " · choisissez un chiffre plus à droite ou déplacez A")
-                if b.dial.step>max(dec(value)-lo,hi-dec(value)):
-                    b.tag.setText("PAS "+metric(b.dial.step)+" · HORS BANDE")
             self.dial_q=q
             b.dial.telemetry(value,reason,not absolute)
         if self.chain.isVisible():
@@ -256,7 +254,7 @@ class Tuning:
             fi=value if show else physical(rf,value)
             if self.simulator and self.mode=="Simulation":
                 return self.simulated_tune(fi)
-            validate_range(fi,self.ranges,dec(rf.center) if self.by_step else None)
+            fi=validate_range(fi,self.ranges,snap=self.by_step)
             self.request_radio({"center":float(fi)})
             return
         if q is None:
@@ -279,17 +277,15 @@ class Tuning:
             self.notice.setText("Accord B hors des ±10 kHz · nouvelle simulation à 2 Méch/s")
 
     def plan_center(self,rf,*,offset=False):
-        if not self.pipe.last:
-            raise ValueError("Aucun IQ reçu")
-        keep=offset or self.pipe.keep_sky
-        auto=bool(keep and not offset and self.modes.mode.currentIndex()==0
-                  and self.cfg.law.source!=CONTINUOUS)
-        cfg=self.cfg
-        centered=False
-        if keep:
-            law,centered=retuned_law(self.pipe.last,cfg,self.rf,rf,auto)
-            cfg=replace(cfg,law=law)
-        return keep,auto,centered,self.check_band(cfg,rf)
+        # La bande IQ limite B, jamais le déplacement du récepteur A. Le DSP
+        # décide du recentrage sur le premier bloc à la FI réellement obtenue.
+        if offset:
+            # La commande dédiée au zéro IQ promet de conserver la cible de B.
+            law=rebase(self.cfg.law,self.rf,rf)
+            self.check_band(replace(self.cfg,law=law),rf)
+            return True,False
+        keep=self.pipe.keep_sky
+        return keep,keep and self.cfg.law.source!=CONTINUOUS
 
     def simulated_tune(self,fi):
         if self.pipe.done.is_set() or self.sim_pending is not None:
@@ -299,7 +295,7 @@ class Tuning:
         next_rf=replace(self.rf,center=float(fi))
         if next_rf==self.rf:
             return
-        keep,auto,_,_=self.plan_center(next_rf)
+        keep,auto=self.plan_center(next_rf)
         if self.panels["A"].lock.isChecked():
             raise ValueError("A verrouillé")
         self.simulator.request(next_rf.center,self.rf.sigma,keep,auto_center=auto)
@@ -323,7 +319,7 @@ class Tuning:
         check=aim.tuning(f,rf or self.rf,cfg,law=law)
         if check["margin_hz"]<0:
             advice=check["advice_hz"]
-            raise ValueError("Hors bande · "+("recentrer A à "+fmt(advice,3)+" Hz ou réduire B"
+            raise ValueError("Hors bande du canal B · "+("recentrer A à "+fmt(advice,3)+" Hz ou réduire B"
                              if advice is not None else "réduire B ou la durée"))
         return check
 
@@ -342,7 +338,7 @@ class Tuning:
         # Choisir la direction qui éloigne le zéro matériel de la cible.
         sign=1 if self.epoch_q()<=0 else -1
         center=dec(self.rf.center)+self.rf.sigma*sign*10000
-        validate_range(center,self.ranges,dec(self.rf.center))
+        center=validate_range(center,self.ranges,snap=True)
         self.request_radio({"center":float(center)},offset=True)
         dock=self.inspectors.get(self.clock_panel)
         if dock and dock.isFloating():
@@ -363,7 +359,7 @@ class Tuning:
                 if self.panels["A"].lock.isChecked():
                     raise ValueError("Cadran A verrouillé")
                 rf=replace(self.rf,center=patch["center"])
-                keep,auto,_,_=self.plan_center(rf,offset=offset)
+                keep,auto=self.plan_center(rf,offset=offset)
             revision=self.radio.submit(patch,keep_sky=keep,auto_center=auto)
         except Exception as error:
             self.inspector.cancel(str(error))

@@ -772,7 +772,8 @@ def test_live_console_at_137mhz(api,desktop,tmp_path,monkeypatch):
         a,b=w.vfo.values()
         assert a.value==b.value==137e6 and not a.readonly
         b.change_digit(6)
-        assert "HORS BANDE" in w.panels["B"].tag.text()
+        assert "HORS BANDE" not in w.panels["B"].tag.text()
+        assert "1 MHz" in w.panels["B"].tag.text()
         b.change_digit(11)
         QtTest.QTest.keyClick(b,C.Qt.Key_Up)
         assert not w.gesture and b.value==137e6 and "hors bande" in w.notice.text()

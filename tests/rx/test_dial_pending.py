@@ -175,3 +175,45 @@ def test_cancel_before_debounce_and_automatic_simulation(console):
     wait(lambda:w.pipe.last.center==w.sim_pending)
     w.tick()
     assert w.sim_pending is None and a.value==initial+1000 and not a.readonly
+
+
+@pytest.mark.parametrize("control",["dial","inspector","pending_tracking"])
+def test_tuning_from_137mhz_does_not_depend_on_virtual_passband(console,control):
+    from deepspace.mode_analysis import DSN
+    from deepspace.tracking import CONTINUOUS
+
+    w=console
+    ack=direct(w,RF(137_000_000))
+    w.modes.mode.setCurrentText(DSN)
+    if control=="pending_tracking":
+        w.configure(replace(w.cfg,law=Law(source=CONTINUOUS)))
+        w.pipe.current_law=None
+    if control=="inspector":
+        w.request_radio({"center":437_000_000})
+    else:
+        dial=w.vfo["A"]
+        dial.begin()
+        dial.editor.setText("437 MHz")
+        dial.accept()
+        wait(lambda:w.gesture is None)
+    assert w.waiting, w.notice.text()
+    revision,patch,keep,auto=w.radio.take(with_policy=True)
+    assert patch=={"center":437_000_000} and keep
+    assert auto==(control!="pending_tracking")
+    assert w.vfo["A"].value==437_000_000
+    assert "Hors bande" not in w.notice.text()
+    ack(revision,437_000_000,requested=437_000_000)
+    f=w.pipe.last
+    transition={"old":{"center":f.center},"keep_sky":keep,"auto_center":auto}
+    w.pipe._dispatch(replace(f,first=f.end,center=437_000_000,
+                            meta={"radio_revision":revision,"radio_transition":transition}))
+    w.tick()
+    assert w.rf.center==437_000_000 and not w.waiting
+    if control=="pending_tracking":
+        assert w.cfg.law.source==CONTINUOUS
+    else:
+        assert w.vfo["B"].value==437_000_000 and w.cfg.law==Law()
+        # Un bloc DSP ancien ne doit pas faire réapparaître la marge de l'ancien accord.
+        w.pipe.current_law=Law(-300_000_000)
+        w.status()
+        assert w.margin=="999 kHz"

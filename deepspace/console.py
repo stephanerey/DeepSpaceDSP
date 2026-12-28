@@ -184,7 +184,7 @@ class Panel(W.QFrame):
             self.swap=w.action(more,"Permuter RF et FI",w.toggle_fi)
             self.keep=w.action(more,"Garder B en RF",lambda b:setattr(w.pipe,"keep_sky",b),True)
             self.keep.setChecked(True)
-            self.keep.setToolTip("En exploration, B conserve sa RF si possible et se recentre sinon. "
+            self.keep.setToolTip("B conserve sa RF si possible et se recentre sinon, sauf en suivi Antrack continu. "
                                  "Décocher pour conserver l’écart IQ.")
             self.avoid=w.action(more,"Décaler A de 10 kHz et garder B en RF…",w.offset_center)
             self.avoid.setObjectName("offsetReceiver")

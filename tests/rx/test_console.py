@@ -139,8 +139,8 @@ def test_g01_digit_wheel_and_keyboard(app):
     for bad in (-5,41,33,999):
         assert not d.propose(bad)
     d.adjust(80)
-    assert d.value==30
-    assert d.propose(110)
+    assert d.value==110 and changes[-1]==110
+    assert d.propose(30)
     assert frequency("8.400000120 GHz")==8400000120
     with pytest.raises(ValueError):
         frequency("000.200.125.000 Hz")

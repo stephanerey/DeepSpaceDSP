@@ -802,10 +802,13 @@ class Observatory(Tuning,W.QMainWindow):
                 self.rf=replace(self.rf,center=f.center)
             center=f"{f.center/1e6:.6f} MHz" if f.center is not None else "centre inconnu"
             from .aim import prediction
-            prediction_text=prediction(f,self.rf,self.cfg,law=p.current_law)
+            # Le dernier bloc analysé peut encore appartenir à l’accord précédent.
+            law=p.current_law if self.cfg.law.source==CONTINUOUS else self.cfg.law
+            prediction_text=prediction(f,self.rf,self.cfg,law=law)
             self.info.setText(f"{p.state}    /    {center}    ·    {f.fs:g} éch/s    ·    t {f.t0:.2f} s    ·    utile {p.useful:.2f} s    /    {prediction_text}    /    {p.writer_state}")
         stats=p.timeline.stats
-        alarm=p.error or p.reason or ("⚠ File ≥75 %" if any(q.qsize()>=q.maxsize*.75 for q in (p.disk,p.work)) else "")
+        reason="Cible B hors bande" if p.reason=="Hors bande" else p.reason
+        alarm=p.error or reason or ("⚠ File ≥75 %" if any(q.qsize()>=q.maxsize*.75 for q in (p.disk,p.work)) else "")
         if p.quality.get("dc_protected"):
             alarm+=" · cible protégée à 0 Hz"
         if p.quality.get("iq_alert"):
@@ -832,10 +835,10 @@ class Observatory(Tuning,W.QMainWindow):
         if f:
             from .aim import tuning
             try:
-                result=tuning(f,self.rf,self.cfg,law=p.current_law)
+                result=tuning(f,self.rf,self.cfg,law=law)
                 self.margin=metric(result["margin_hz"])
                 if result["margin_hz"]<0:
-                    alarm=alarm or "Hors bande prévue"
+                    alarm=alarm or ("Cible B hors bande" if result["exit_s"]==0 else "Sortie de bande prévue pour B")
             except ValueError:
                 pass
         if p.counts["unknown_loss"]:
